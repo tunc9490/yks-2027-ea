@@ -16,6 +16,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -816,14 +817,23 @@
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">YKS 2027 Eşit Ağırlık Puan &amp; Hedef Simülatörü</h2>
-              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Deneme netlerini ve OBP'ni gir; tahmini EA Yerleştirme puanını ve hedefine kalan farkı anında hesapla.</p>
+              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Deneme netlerini ve OBP'ni gir; tahmini EA &amp; TYT puanını, sıralama aralığını ve hedefine kalan farkı anında hesapla.</p>
             </div>
-            <select id="simTargetScore" class="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">
-              <option value="470">Hedef: İlk 10.000 (~470 Puan)</option>
-              <option value="435" selected>Hedef: İlk 25.000 (~435 Puan)</option>
-              <option value="405">Hedef: İlk 50.000 (~405 Puan)</option>
-              <option value="375">Hedef: İlk 100.000 (~375 Puan)</option>
-            </select>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="simLoadLatestMockBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-100 transition dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/60">
+                <i data-lucide="arrow-down-to-line" class="h-3.5 w-3.5"></i>
+                <span>Son Denememi Simülatöre Aktar</span>
+              </button>
+              <a href="https://ogmmateryal.eba.gov.tr/yks-puan-hesaplama" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-bold text-sky-700 hover:bg-sky-100 transition dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300 dark:hover:bg-sky-900/60">
+                <span>OGM Materyal'de Hesapla ↗</span>
+              </a>
+              <select id="simTargetScore" class="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">
+                <option value="470">Hedef: İlk 10.000 (~470 Puan)</option>
+                <option value="435" selected>Hedef: İlk 25.000 (~435 Puan)</option>
+                <option value="405">Hedef: İlk 50.000 (~405 Puan)</option>
+                <option value="375">Hedef: İlk 100.000 (~375 Puan)</option>
+              </select>
+            </div>
           </div>
 
           <div class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -870,6 +880,23 @@
             </div>
           </div>
 
+          <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div class="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3 dark:border-slate-700 dark:bg-slate-800/50">
+              <div>
+                <span class="block text-[11px] font-bold text-slate-500 dark:text-slate-400">Tahmini Y-TYT Puan</span>
+                <p id="simTytYerlPuan" class="mt-0.5 text-lg font-extrabold text-slate-900 dark:text-white">0.00</p>
+              </div>
+              <span id="simTytHamPuan" class="rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-slate-600 shadow-sm dark:bg-slate-900 dark:text-slate-300">Ham: 0.00</span>
+            </div>
+            <div class="flex items-center justify-between rounded-xl border border-amber-200/80 bg-amber-50/60 px-4 py-3 dark:border-amber-900/50 dark:bg-amber-950/20">
+              <div>
+                <span class="block text-[11px] font-bold text-amber-700 dark:text-amber-300">Tahmini EA Sıralama Aralığı</span>
+                <p id="simEaRankRange" class="mt-0.5 text-lg font-extrabold text-amber-900 dark:text-amber-100">~20.000 - 28.000</p>
+              </div>
+              <span class="text-[10px] font-semibold text-amber-700/80 dark:text-amber-300/80">Son yılların yığılmalarına göre</span>
+            </div>
+          </div>
+
           <div class="mt-4">
             <div class="flex items-center justify-between text-xs font-bold">
               <span id="simTargetGap" class="text-slate-700 dark:text-slate-200">Hedef analizi hazırlanıyor...</span>
@@ -878,6 +905,82 @@
             <div class="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
               <div id="simTargetBar" class="h-full rounded-full bg-gradient-to-r from-indigo-500 to-emerald-500 transition-all duration-300" style="width: 0%"></div>
             </div>
+          </div>
+        </div>
+
+        <!-- Coaching Center Mock Exams Tracker & Edesis PDF Reader -->
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">Dershane Deneme Sonuçlarım (TYT · AYT EA · MSÜ)</h2>
+              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Kurum/dershane deneme netlerini kaydet, Edesis PDF karneni anında ayrıştır ve gelişimini grafikte takip et.</p>
+            </div>
+            <span id="mockCountBadge" class="rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">0 Deneme</span>
+          </div>
+
+          <!-- Edesis PDF Drop Zone -->
+          <div id="mockPdfDropZone" class="mt-4 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-sky-300 bg-sky-50/50 px-4 py-5 text-center transition hover:border-sky-500 dark:border-sky-800 dark:bg-sky-950/20">
+            <div class="flex items-center gap-2 text-sm font-bold text-sky-900 dark:text-sky-200">
+              <i data-lucide="file-text" class="h-4 w-4 text-sky-600 dark:text-sky-400"></i>
+              <span>Edesis PDF Karne Yükleyici (Tarayıcı İçi · Sunucusuz)</span>
+            </div>
+            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Edesis'ten indirdiğin PDF karneyi buraya sürükleyip bırak veya seç; sınav adı, tarih ve ders netleri forma otomatik dolsun.</p>
+            <div class="mt-3 flex flex-wrap items-center justify-center gap-2">
+              <label for="mockPdfFileInput" class="cursor-pointer rounded-xl bg-sky-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-sky-700 transition">
+                PDF Karne Seç
+              </label>
+              <input id="mockPdfFileInput" type="file" accept=".pdf,application/pdf" class="hidden" />
+              <span id="mockPdfStatus" class="text-xs font-semibold text-slate-500 dark:text-slate-400">Henüz PDF seçilmedi</span>
+            </div>
+          </div>
+
+          <!-- Quick Mock Exam Entry Form -->
+          <div class="mt-5 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <label class="block">
+                <span class="block text-[11px] font-bold text-slate-500 dark:text-slate-400">Sınav Türü</span>
+                <select id="mockTypeSelect" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white">
+                  <option value="TYT">TYT (120 Soru)</option>
+                  <option value="AYT EA">AYT EA (80 Soru)</option>
+                  <option value="MSÜ">MSÜ (120 Soru)</option>
+                </select>
+              </label>
+              <label class="block">
+                <span class="block text-[11px] font-bold text-slate-500 dark:text-slate-400">Yayın / Sınav Adı</span>
+                <input id="mockNameInput" type="text" placeholder="örn. 3D TG TYT-3" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
+              </label>
+              <label class="block">
+                <span class="block text-[11px] font-bold text-slate-500 dark:text-slate-400">Tarih</span>
+                <input id="mockDateInput" type="date" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
+              </label>
+            </div>
+
+            <div id="mockSubjectsContainer" class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2"></div>
+
+            <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 pt-3 dark:border-slate-700">
+              <div class="text-xs font-bold text-slate-600 dark:text-slate-300">
+                Toplam Net: <span id="mockFormTotalNet" class="text-base font-extrabold text-indigo-600 dark:text-indigo-400">0.00</span>
+              </div>
+              <button id="mockSaveBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 transition">
+                <i data-lucide="save" class="h-3.5 w-3.5"></i>
+                <span>Denemeyi Kaydet</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Progress Chart -->
+          <div class="mt-5">
+            <h3 class="text-sm font-extrabold text-slate-800 dark:text-white">Deneme Net Gelişim Grafiği</h3>
+            <p id="mockChartEmpty" class="mt-2 rounded-xl bg-slate-50 px-4 py-5 text-center text-xs text-slate-500 dark:bg-slate-800/50 dark:text-slate-400">Gelişim grafiğini görmek için en az bir TYT veya AYT EA denemesi kaydet.</p>
+            <div id="mockChartWrap" class="hidden mt-3 relative h-64 w-full">
+              <canvas id="mockExamsChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Saved Mock Exams List -->
+          <div class="mt-5">
+            <h3 class="text-sm font-extrabold text-slate-800 dark:text-white">Kayıtlı Dershane Denemeleri</h3>
+            <div id="mockExamsList" class="mt-3 space-y-2.5"></div>
           </div>
         </div>
 
@@ -911,7 +1014,8 @@
       dailyLog: 'yks_ea_daily_log_v1',
       pomo: 'yks_ea_pomo_v1',
       blitzBest: 'yks_ea_blitz_best_v1',
-      eaSim: 'yks_ea_sim_v1'
+      eaSim: 'yks_ea_sim_v1',
+      mockExams: 'yks_ea_mock_exams_v1'
     };
     const CURRENT_SEED_VERSION = 2;
     const DAY_NAMES_TR = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
@@ -1795,6 +1899,8 @@
     let pomoData = loadJSON(STORAGE_KEYS.pomo, { date: '', count: 0, total: 0 });
     let blitzBest = Number(loadJSON(STORAGE_KEYS.blitzBest, 0));
     let eaSim = loadJSON(STORAGE_KEYS.eaSim, { obp: 85, tytTr: 30, tytSos: 15, tytMat: 22, tytFen: 6, aytMat: 22, aytEdb: 18, aytTar: 7, aytCog: 5, target: 435 });
+    let mockExams = loadJSON(STORAGE_KEYS.mockExams, []);
+    let mockExamsChartInstance = null;
     let pomoState = { running: false, mode: 25, isBreak: false, remSec: 25 * 60, timerId: null };
     if (!stats.byTopic) stats.byTopic = {};
 
@@ -2873,11 +2979,13 @@
           if (incoming.pomoData) pomoData = incoming.pomoData;
           if (incoming.blitzBest !== undefined) blitzBest = Number(incoming.blitzBest);
           if (incoming.eaSim) eaSim = incoming.eaSim;
+          if (Array.isArray(incoming.mockExams)) mockExams = incoming.mockExams;
           saveJSON(STORAGE_KEYS.customCards, customCards);
           saveJSON(STORAGE_KEYS.dailyLog, dailyLog);
           saveJSON(STORAGE_KEYS.pomo, pomoData);
           saveJSON(STORAGE_KEYS.blitzBest, blitzBest);
           saveJSON(STORAGE_KEYS.eaSim, eaSim);
+          saveJSON(STORAGE_KEYS.mockExams, mockExams);
           saveJSON(STORAGE_KEYS.schedule, schedule);
           saveJSON(STORAGE_KEYS.history, examHistory);
           saveJSON(STORAGE_KEYS.questions, questions);
@@ -2890,6 +2998,7 @@
           saveJSON(STORAGE_KEYS.streak, streak);
           saveJSON(STORAGE_KEYS.matchBest, matchBest);
           renderSettings(); renderHome();
+          if (currentView === 'analytics') renderAnalytics();
           showToast('Tam yedek başarıyla geri yüklendi!', 'success');
           return;
         }
@@ -3034,7 +3143,21 @@
       window.speechSynthesis.speak(utter);
     }
 
-    // --- ANALYTICS, HEATMAP, RADAR & YKS EA SIMULATOR ---
+    // --- ANALYTICS, HEATMAP, RADAR, YKS EA SIMULATOR & MOCK EXAMS ---
+    function estimateEARankRange(yerl) {
+      if (yerl >= 515) return '~İlk 1.000';
+      if (yerl >= 490) return '~1.000 - 3.500';
+      if (yerl >= 470) return '~3.500 - 9.000';
+      if (yerl >= 450) return '~9.000 - 18.000';
+      if (yerl >= 435) return '~18.000 - 28.000';
+      if (yerl >= 420) return '~28.000 - 42.000';
+      if (yerl >= 405) return '~42.000 - 65.000';
+      if (yerl >= 385) return '~65.000 - 110.000';
+      if (yerl >= 365) return '~110.000 - 180.000';
+      if (yerl >= 340) return '~180.000 - 300.000';
+      return '~300.000+';
+    }
+
     function calculateEASimulator() {
       const obp = Math.min(100, Math.max(50, Number(document.getElementById('simObp').value) || 0));
       const tytTr = Number(document.getElementById('simTytTr').value) || 0;
@@ -3050,7 +3173,10 @@
       eaSim = { obp, tytTr, tytSos, tytMat, tytFen, aytMat, aytEdb, aytTar, aytCog, target };
       saveJSON(STORAGE_KEYS.eaSim, eaSim);
 
-      // Realistic ÖSYM EA score estimate: Base 100 + TYT weighted (~1.32/net) + AYT EA weighted (~3.0/net) + OBP*0.6
+      // Realistic ÖSYM EA & TYT score estimates: OBP contribution is always obp * 0.6
+      const tytHam = Math.min(500, Math.max(100, 100 + tytTr * 3.3 + tytSos * 3.4 + tytMat * 3.3 + tytFen * 3.4));
+      const tytYerl = Math.min(560, tytHam + obp * 0.6);
+
       const tytScore = tytTr * 1.32 + tytSos * 1.36 + tytMat * 1.32 + tytFen * 1.36;
       const aytScore = aytMat * 3.0 + aytEdb * 3.0 + aytTar * 2.8 + aytCog * 3.33;
       const ham = Math.min(500, Math.max(100, 100 + tytScore + aytScore));
@@ -3058,6 +3184,9 @@
 
       document.getElementById('simHamPuan').textContent = `Ham: ${ham.toFixed(2)}`;
       document.getElementById('simYerlPuan').textContent = yerl.toFixed(2);
+      document.getElementById('simTytHamPuan').textContent = `Ham: ${tytHam.toFixed(2)}`;
+      document.getElementById('simTytYerlPuan').textContent = tytYerl.toFixed(2);
+      document.getElementById('simEaRankRange').textContent = estimateEARankRange(yerl);
 
       const diff = target - yerl;
       const pct = Math.min(100, Math.max(0, Math.round((yerl / target) * 100)));
@@ -3067,6 +3196,446 @@
       } else {
         const approxAytNets = (diff / 3.0).toFixed(1);
         document.getElementById('simTargetGap').textContent = `Hedefine ${diff.toFixed(1)} puan kaldı (yaklaşık +${approxAytNets} AYT EA neti).`;
+      }
+    }
+
+    const MOCK_SCHEMA = {
+      'TYT': [
+        { key: 'tr', label: 'TYT Türkçe', max: 40 },
+        { key: 'sos', label: 'TYT Sosyal', max: 20 },
+        { key: 'mat', label: 'TYT Matematik', max: 40 },
+        { key: 'fen', label: 'TYT Fen', max: 20 }
+      ],
+      'MSÜ': [
+        { key: 'tr', label: 'MSÜ Türkçe', max: 40 },
+        { key: 'sos', label: 'MSÜ Sosyal', max: 20 },
+        { key: 'mat', label: 'MSÜ Matematik', max: 40 },
+        { key: 'fen', label: 'MSÜ Fen', max: 20 }
+      ],
+      'AYT EA': [
+        { key: 'mat', label: 'AYT Matematik', max: 40 },
+        { key: 'edb', label: 'AYT Edebiyat', max: 24 },
+        { key: 'tar', label: 'AYT Tarih-1', max: 10 },
+        { key: 'cog', label: 'AYT Coğrafya-1', max: 6 }
+      ]
+    };
+
+    function updateMockFormTotal() {
+      const type = document.getElementById('mockTypeSelect').value;
+      const fields = MOCK_SCHEMA[type] || MOCK_SCHEMA.TYT;
+      let total = 0;
+      fields.forEach(f => {
+        const netEl = document.getElementById(`mockNet_${f.key}`);
+        total += Number(netEl?.value) || 0;
+      });
+      const totalEl = document.getElementById('mockFormTotalNet');
+      if (totalEl) totalEl.textContent = total.toFixed(2);
+    }
+
+    function renderMockFormSubjects(type, prefill = {}) {
+      const container = document.getElementById('mockSubjectsContainer');
+      if (!container) return;
+      const fields = MOCK_SCHEMA[type] || MOCK_SCHEMA.TYT;
+      container.innerHTML = fields.map(f => {
+        const p = prefill[f.key] || {};
+        const dVal = p.d !== undefined && p.d !== '' ? p.d : '';
+        const yVal = p.y !== undefined && p.y !== '' ? p.y : '';
+        const netVal = p.net !== undefined && p.net !== '' ? p.net : (dVal !== '' || yVal !== '' ? +((Number(dVal) || 0) - (Number(yVal) || 0) / 4).toFixed(2) : '');
+        return `
+          <div class="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
+            <div class="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
+              <span>${f.label}</span>
+              <span class="text-[11px] font-semibold text-slate-400">/${f.max}</span>
+            </div>
+            <div class="mt-2 grid grid-cols-3 gap-2">
+              <label class="block">
+                <span class="block text-[10px] font-semibold text-slate-400">Doğru</span>
+                <input id="mockD_${f.key}" data-mock-key="${f.key}" type="number" min="0" max="${f.max}" step="1" value="${dVal}" placeholder="D" class="mock-dy-input mt-0.5 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs font-bold text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+              </label>
+              <label class="block">
+                <span class="block text-[10px] font-semibold text-slate-400">Yanlış</span>
+                <input id="mockY_${f.key}" data-mock-key="${f.key}" type="number" min="0" max="${f.max}" step="1" value="${yVal}" placeholder="Y" class="mock-dy-input mt-0.5 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs font-bold text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+              </label>
+              <label class="block">
+                <span class="block text-[10px] font-semibold text-indigo-500">Net</span>
+                <input id="mockNet_${f.key}" data-mock-key="${f.key}" type="number" min="${-(f.max / 4)}" max="${f.max}" step="0.25" value="${netVal}" placeholder="Net" class="mock-net-input mt-0.5 w-full rounded-lg border border-indigo-200 bg-indigo-50/50 px-2 py-1.5 text-xs font-extrabold text-indigo-700 focus:border-indigo-500 focus:outline-none dark:border-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-300" />
+              </label>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.mock-dy-input').forEach(inp => {
+        inp.addEventListener('input', () => {
+          const key = inp.dataset.mockKey;
+          const dEl = document.getElementById(`mockD_${key}`);
+          const yEl = document.getElementById(`mockY_${key}`);
+          const netEl = document.getElementById(`mockNet_${key}`);
+          if (dEl.value === '' && yEl.value === '') {
+            netEl.value = '';
+          } else {
+            const d = Number(dEl.value) || 0;
+            const y = Number(yEl.value) || 0;
+            netEl.value = +(d - y / 4).toFixed(2);
+          }
+          updateMockFormTotal();
+        });
+      });
+
+      container.querySelectorAll('.mock-net-input').forEach(inp => {
+        inp.addEventListener('input', updateMockFormTotal);
+      });
+
+      updateMockFormTotal();
+    }
+
+    function saveMockExamFromForm() {
+      const type = document.getElementById('mockTypeSelect').value;
+      const name = document.getElementById('mockNameInput').value.trim();
+      const date = document.getElementById('mockDateInput').value || getTodayStr();
+      if (!name) {
+        showToast('Lütfen yayın / sınav adını yaz.', 'error');
+        return;
+      }
+      const fields = MOCK_SCHEMA[type] || MOCK_SCHEMA.TYT;
+      const subjects = {};
+      let hasAnyValue = false;
+      let totalNet = 0;
+
+      fields.forEach(f => {
+        const dRaw = document.getElementById(`mockD_${f.key}`)?.value;
+        const yRaw = document.getElementById(`mockY_${f.key}`)?.value;
+        const netRaw = document.getElementById(`mockNet_${f.key}`)?.value;
+        if (dRaw !== '' || yRaw !== '' || netRaw !== '') hasAnyValue = true;
+        const d = dRaw !== '' ? Number(dRaw) : null;
+        const y = yRaw !== '' ? Number(yRaw) : null;
+        const net = netRaw !== '' ? +(Number(netRaw) || 0).toFixed(2) : (d !== null || y !== null ? +((d || 0) - (y || 0) / 4).toFixed(2) : 0);
+        subjects[f.key] = { d, y, net };
+        totalNet += net;
+      });
+
+      if (!hasAnyValue) {
+        showToast('En az bir ders için doğru/yanlış veya net girmelisin.', 'error');
+        return;
+      }
+
+      mockExams.push({
+        id: `mock_${Date.now()}`,
+        type,
+        name,
+        date,
+        subjects,
+        totalNet: +totalNet.toFixed(2),
+        createdAt: Date.now()
+      });
+      saveJSON(STORAGE_KEYS.mockExams, mockExams);
+
+      document.getElementById('mockNameInput').value = '';
+      renderMockFormSubjects(type);
+      const pdfStatus = document.getElementById('mockPdfStatus');
+      if (pdfStatus) pdfStatus.textContent = 'Henüz PDF seçilmedi';
+      renderMockExams();
+      showToast(`${type} denemesi kaydedildi (${totalNet.toFixed(2)} net)!`, 'success');
+    }
+
+    function loadLatestMockToSimulator() {
+      const sorted = [...mockExams].sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
+      const latestTyt = sorted.find(m => m.type === 'TYT');
+      const latestAyt = sorted.find(m => m.type === 'AYT EA');
+
+      if (!latestTyt && !latestAyt) {
+        showToast('Henüz kayıtlı TYT veya AYT EA denemen yok.', 'info');
+        return;
+      }
+
+      const applied = [];
+      if (latestTyt && latestTyt.subjects) {
+        if (latestTyt.subjects.tr) document.getElementById('simTytTr').value = latestTyt.subjects.tr.net ?? 0;
+        if (latestTyt.subjects.sos) document.getElementById('simTytSos').value = latestTyt.subjects.sos.net ?? 0;
+        if (latestTyt.subjects.mat) document.getElementById('simTytMat').value = latestTyt.subjects.mat.net ?? 0;
+        if (latestTyt.subjects.fen) document.getElementById('simTytFen').value = latestTyt.subjects.fen.net ?? 0;
+        applied.push(`TYT: ${latestTyt.name}`);
+      }
+      if (latestAyt && latestAyt.subjects) {
+        if (latestAyt.subjects.mat) document.getElementById('simAytMat').value = latestAyt.subjects.mat.net ?? 0;
+        if (latestAyt.subjects.edb) document.getElementById('simAytEdb').value = latestAyt.subjects.edb.net ?? 0;
+        if (latestAyt.subjects.tar) document.getElementById('simAytTar').value = latestAyt.subjects.tar.net ?? 0;
+        if (latestAyt.subjects.cog) document.getElementById('simAytCog').value = latestAyt.subjects.cog.net ?? 0;
+        applied.push(`AYT EA: ${latestAyt.name}`);
+      }
+
+      calculateEASimulator();
+      showToast(`Simülatör güncellendi (${applied.join(' · ')})`, 'success');
+    }
+
+    function renderMockExams() {
+      const badge = document.getElementById('mockCountBadge');
+      if (badge) badge.textContent = `${mockExams.length} Deneme`;
+
+      const listEl = document.getElementById('mockExamsList');
+      const chartWrap = document.getElementById('mockChartWrap');
+      const chartEmpty = document.getElementById('mockChartEmpty');
+
+      if (!listEl) return;
+
+      const sortedDesc = [...mockExams].sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
+      if (sortedDesc.length === 0) {
+        listEl.innerHTML = '<p class="rounded-xl bg-slate-50 px-4 py-5 text-center text-xs text-slate-500 dark:bg-slate-800/50 dark:text-slate-400">Henüz dershane denemesi eklenmedi. Yukarıdaki formdan veya Edesis PDF yükleyiciden ilk denemeni ekleyebilirsin.</p>';
+      } else {
+        listEl.innerHTML = sortedDesc.map(m => {
+          const fields = MOCK_SCHEMA[m.type] || MOCK_SCHEMA.TYT;
+          const badgeCls = m.type === 'AYT EA'
+            ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300'
+            : m.type === 'MSÜ'
+              ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+              : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300';
+          const detailChips = fields.map(f => {
+            const val = m.subjects?.[f.key]?.net ?? 0;
+            const shortName = f.label.replace(/^(TYT |AYT |MSÜ )/, '');
+            return `<span class="rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">${shortName}: ${Number(val).toFixed(2).replace(/\.00$/, '')}</span>`;
+          }).join('');
+          return `
+            <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900/80">
+              <div class="min-w-[220px] flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="rounded-md px-2 py-0.5 text-[10px] font-extrabold ${badgeCls}">${escapeHtml(m.type)}</span>
+                  <span class="text-sm font-extrabold text-slate-900 dark:text-white">${escapeHtml(m.name)}</span>
+                  <span class="text-[11px] font-semibold text-slate-400">${escapeHtml(m.date || '')}</span>
+                </div>
+                <div class="mt-2 flex flex-wrap gap-1.5">${detailChips}</div>
+              </div>
+              <div class="flex items-center gap-3">
+                <div class="text-right">
+                  <span class="block text-[10px] font-bold uppercase text-slate-400">Toplam</span>
+                  <span class="text-base font-extrabold text-indigo-600 dark:text-indigo-400">${Number(m.totalNet || 0).toFixed(2)}</span>
+                </div>
+                <button type="button" data-delete-mock="${escapeHtml(m.id)}" class="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 transition dark:border-rose-900/50 dark:text-rose-400 dark:hover:bg-rose-950/40">Sil</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        listEl.querySelectorAll('[data-delete-mock]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.deleteMock;
+            mockExams = mockExams.filter(x => x.id !== id);
+            saveJSON(STORAGE_KEYS.mockExams, mockExams);
+            renderMockExams();
+            showToast('Deneme kaydı silindi.');
+          });
+        });
+      }
+
+      // Render progress chart for TYT & AYT EA (and optional MSÜ)
+      const chartItems = [...mockExams]
+        .filter(m => m.type === 'TYT' || m.type === 'AYT EA' || m.type === 'MSÜ')
+        .sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.createdAt || 0) - (b.createdAt || 0));
+
+      const hasTytOrAyt = chartItems.some(m => m.type === 'TYT' || m.type === 'AYT EA');
+      if (!hasTytOrAyt && chartItems.length === 0) {
+        chartWrap.classList.add('hidden');
+        chartEmpty.classList.remove('hidden');
+        if (mockExamsChartInstance) { mockExamsChartInstance.destroy(); mockExamsChartInstance = null; }
+        return;
+      }
+
+      chartWrap.classList.remove('hidden');
+      chartEmpty.classList.add('hidden');
+
+      if (window.Chart) {
+        const isDark = document.documentElement.classList.contains('dark');
+        const labels = chartItems.map(m => `${(m.date || '').slice(5)} ${m.name.slice(0, 12)}`);
+        const tytData = chartItems.map(m => m.type === 'TYT' ? m.totalNet : null);
+        const aytData = chartItems.map(m => m.type === 'AYT EA' ? m.totalNet : null);
+        const datasets = [
+          {
+            label: 'TYT Net',
+            data: tytData,
+            borderColor: '#10b981',
+            backgroundColor: 'rgba(16,185,129,0.16)',
+            borderWidth: 2.5,
+            pointRadius: 4,
+            spanGaps: true,
+            tension: 0.25
+          },
+          {
+            label: 'AYT EA Net',
+            data: aytData,
+            borderColor: '#6366f1',
+            backgroundColor: 'rgba(99,102,241,0.16)',
+            borderWidth: 2.5,
+            pointRadius: 4,
+            spanGaps: true,
+            tension: 0.25
+          }
+        ];
+        if (chartItems.some(m => m.type === 'MSÜ')) {
+          datasets.push({
+            label: 'MSÜ Net',
+            data: chartItems.map(m => m.type === 'MSÜ' ? m.totalNet : null),
+            borderColor: '#f59e0b',
+            backgroundColor: 'rgba(245,158,11,0.16)',
+            borderWidth: 2,
+            borderDash: [5, 4],
+            pointRadius: 4,
+            spanGaps: true,
+            tension: 0.25
+          });
+        }
+        const ctx = document.getElementById('mockExamsChart').getContext('2d');
+        if (mockExamsChartInstance) mockExamsChartInstance.destroy();
+        mockExamsChartInstance = new Chart(ctx, {
+          type: 'line',
+          data: { labels, datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: {
+                labels: { color: isDark ? '#e2e8f0' : '#334155', font: { size: 11, weight: 'bold' } }
+              }
+            },
+            scales: {
+              x: {
+                ticks: { color: isDark ? '#94a3b8' : '#64748b', font: { size: 10 } },
+                grid: { color: isDark ? 'rgba(148,163,184,0.12)' : 'rgba(15,23,42,0.06)' }
+              },
+              y: {
+                beginAtZero: true,
+                suggestedMax: 120,
+                ticks: { color: isDark ? '#94a3b8' : '#64748b', font: { size: 11 } },
+                grid: { color: isDark ? 'rgba(148,163,184,0.12)' : 'rgba(15,23,42,0.06)' }
+              }
+            }
+          }
+        });
+      }
+    }
+
+    async function parseEdesisPdf(file) {
+      const statusEl = document.getElementById('mockPdfStatus');
+      if (!file || !/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') {
+        showToast('Lütfen geçerli bir PDF dosyası seç.', 'error');
+        return;
+      }
+      if (!window.pdfjsLib) {
+        showToast('PDF okuyucu kütüphanesi yüklenemedi. İnternet bağlantını kontrol et.', 'error');
+        return;
+      }
+      try {
+        if (statusEl) statusEl.textContent = 'PDF okunuyor...';
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        const arrayBuf = await file.arrayBuffer();
+        const pdf = await window.pdfjsLib.getDocument({ data: arrayBuf }).promise;
+        const lines = [];
+        for (let p = 1; p <= pdf.numPages; p++) {
+          const page = await pdf.getPage(p);
+          const content = await page.getTextContent();
+          const rows = [];
+          content.items.forEach(item => {
+            const str = (item.str || '').trim();
+            if (!str) return;
+            const y = Math.round(item.transform[5] / 4) * 4;
+            let row = rows.find(r => Math.abs(r.y - y) <= 4);
+            if (!row) { row = { y, items: [] }; rows.push(row); }
+            row.items.push({ x: item.transform[4], str });
+          });
+          rows.sort((a, b) => b.y - a.y);
+          rows.forEach(r => {
+            r.items.sort((a, b) => a.x - b.x);
+            lines.push(r.items.map(i => i.str).join(' '));
+          });
+        }
+        const fullText = lines.join('\n');
+
+        // Detect exam type
+        let detectedType = 'TYT';
+        if (/\bMS[ÜU]\b/i.test(fullText)) detectedType = 'MSÜ';
+        else if (/\bAYT\b/i.test(fullText) || /EDEB[İI]YAT|TAR[İI]H\s*-?\s*1|CO[ĞG]RAFYA\s*-?\s*1/i.test(fullText)) detectedType = 'AYT EA';
+
+        // Detect date (DD.MM.YYYY or DD/MM/YYYY or YYYY-MM-DD)
+        let detectedDate = getTodayStr();
+        const isoDate = fullText.match(/\b(20\d{2})[-./](\d{2})[-./](\d{2})\b/);
+        const trDate = fullText.match(/\b(\d{2})[./-](\d{2})[./-](20\d{2})\b/);
+        if (trDate) detectedDate = `${trDate[3]}-${trDate[2]}-${trDate[1]}`;
+        else if (isoDate) detectedDate = `${isoDate[1]}-${isoDate[2]}-${isoDate[3]}`;
+
+        // Detect exam name
+        let detectedName = file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
+        const examLine = lines.find(l => /(?:SINAV ADI|DENEME ADI|SINAV)\s*[:\-]\s*(.+)/i.test(l))
+          || lines.find(l => /(TYT|AYT|MS[ÜU]).{2,40}/i.test(l) && l.length <= 65);
+        if (examLine) {
+          const m = examLine.match(/(?:SINAV ADI|DENEME ADI|SINAV)\s*[:\-]\s*(.+)/i);
+          detectedName = (m ? m[1] : examLine).trim().slice(0, 60);
+        }
+
+        // Helper to match subject line and extract D, Y, Net (or Net alone)
+        const extractSubject = (patterns, maxQ) => {
+          for (const line of lines) {
+            if (!patterns.some(rx => rx.test(line))) continue;
+            const nums = (line.match(/-?\d+(?:[.,]\d+)?/g) || [])
+              .map(n => Number(n.replace(',', '.')))
+              .filter(n => Number.isFinite(n) && n >= -15 && n <= maxQ + 5);
+            // Try D, Y, Net triple
+            for (let i = 0; i <= nums.length - 3; i++) {
+              const d = nums[i], y = nums[i + 1], net = nums[i + 2];
+              if (d >= 0 && y >= 0 && d + y <= maxQ && Math.abs((d - y / 4) - net) <= 0.35) {
+                return { d, y, net: +net.toFixed(2) };
+              }
+            }
+            // Fallback: D, Y, B, Net quadruple
+            for (let i = 0; i <= nums.length - 4; i++) {
+              const d = nums[i], y = nums[i + 1], net = nums[i + 3];
+              if (d >= 0 && y >= 0 && d + y <= maxQ && Math.abs((d - y / 4) - net) <= 0.35) {
+                return { d, y, net: +net.toFixed(2) };
+              }
+            }
+            // Fallback: last plausible net value on the line
+            if (nums.length >= 1) {
+              const lastNet = nums[nums.length - 1];
+              if (lastNet <= maxQ) return { d: '', y: '', net: +lastNet.toFixed(2) };
+            }
+          }
+          return null;
+        };
+
+        const prefill = {};
+        if (detectedType === 'AYT EA') {
+          const mat = extractSubject([/MATEMAT[İI]K/i], 40);
+          const edb = extractSubject([/EDEB[İI]YAT|T\.?\s*D[İI]L[İI]\s*VE\s*EDEB/i], 24);
+          const tar = extractSubject([/TAR[İI]H\s*-?\s*1|TAR[İI]H/i], 10);
+          const cog = extractSubject([/CO[ĞG]RAFYA\s*-?\s*1|CO[ĞG]RAFYA/i], 6);
+          if (mat) prefill.mat = mat;
+          if (edb) prefill.edb = edb;
+          if (tar) prefill.tar = tar;
+          if (cog) prefill.cog = cog;
+        } else {
+          const tr = extractSubject([/T[ÜU]RK[ÇC]E/i], 40);
+          const sos = extractSubject([/SOSYAL\s*B[İI]L[İI]MLER|SOSYAL/i], 20);
+          const mat = extractSubject([/MATEMAT[İI]K/i], 40);
+          const fen = extractSubject([/FEN\s*B[İI]L[İI]MLER[İI]|FEN/i], 20);
+          if (tr) prefill.tr = tr;
+          if (sos) prefill.sos = sos;
+          if (mat) prefill.mat = mat;
+          if (fen) prefill.fen = fen;
+        }
+
+        document.getElementById('mockTypeSelect').value = detectedType;
+        document.getElementById('mockNameInput').value = detectedName;
+        document.getElementById('mockDateInput').value = detectedDate;
+        renderMockFormSubjects(detectedType, prefill);
+
+        const foundCount = Object.keys(prefill).length;
+        if (foundCount > 0) {
+          if (statusEl) statusEl.textContent = `${detectedType} karnesinden ${foundCount} ders ayrıştırıldı — kontrol edip Kaydet'e bas.`;
+          showToast(`PDF ayrıştırıldı (${foundCount} ders ön-dolduruldu). Kontrol edip kaydedebilirsin.`, 'success');
+        } else {
+          if (statusEl) statusEl.textContent = 'PDF okundu ancak ders satırları otomatik eşleşmedi; değerleri elle girebilirsin.';
+          showToast('PDF okundu ama standart Edesis ders satırı bulunamadı.', 'info');
+        }
+      } catch (err) {
+        if (statusEl) statusEl.textContent = 'PDF okunamadı.';
+        showToast('PDF ayrıştırma hatası: ' + err.message, 'error');
       }
     }
 
@@ -3149,6 +3718,7 @@
       document.getElementById('simAytCog').value = eaSim.aytCog;
       document.getElementById('simTargetScore').value = String(eaSim.target || 435);
       calculateEASimulator();
+      renderMockExams();
 
       // 4. Topic Mastery List
       const listEl = document.getElementById('topicMasteryList');
@@ -3337,7 +3907,7 @@
 
       // Full backup export / import
       document.getElementById('exportBackupBtn').addEventListener('click', () => {
-        const backup = { _type: 'yks_ea_full_backup', version: 4, exportedAt: new Date().toISOString(), questions, stats, mistakes, starred, userNotes, daily, knownCards, streak, matchBest, schedule, examHistory, customCards, dailyLog, pomoData, blitzBest, eaSim };
+        const backup = { _type: 'yks_ea_full_backup', version: 5, exportedAt: new Date().toISOString(), questions, stats, mistakes, starred, userNotes, daily, knownCards, streak, matchBest, schedule, examHistory, customCards, dailyLog, pomoData, blitzBest, eaSim, mockExams };
         const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -3528,6 +4098,30 @@
         const el = document.getElementById(id);
         if (el) el.addEventListener('input', calculateEASimulator);
         if (el && el.tagName === 'SELECT') el.addEventListener('change', calculateEASimulator);
+      });
+      document.getElementById('simLoadLatestMockBtn').addEventListener('click', loadLatestMockToSimulator);
+
+      // Coaching Center Mock Exams & Edesis PDF Reader
+      document.getElementById('mockDateInput').value = getTodayStr();
+      renderMockFormSubjects(document.getElementById('mockTypeSelect').value);
+      document.getElementById('mockTypeSelect').addEventListener('change', (e) => {
+        renderMockFormSubjects(e.target.value);
+      });
+      document.getElementById('mockSaveBtn').addEventListener('click', saveMockExamFromForm);
+      const mockPdfInput = document.getElementById('mockPdfFileInput');
+      mockPdfInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (file) parseEdesisPdf(file);
+        mockPdfInput.value = '';
+      });
+      const mockPdfDz = document.getElementById('mockPdfDropZone');
+      mockPdfDz.addEventListener('dragover', (e) => { e.preventDefault(); mockPdfDz.classList.add('border-sky-500', 'bg-sky-100/70'); });
+      mockPdfDz.addEventListener('dragleave', () => mockPdfDz.classList.remove('border-sky-500', 'bg-sky-100/70'));
+      mockPdfDz.addEventListener('drop', (e) => {
+        e.preventDefault();
+        mockPdfDz.classList.remove('border-sky-500', 'bg-sky-100/70');
+        const file = e.dataTransfer.files[0];
+        if (file) parseEdesisPdf(file);
       });
 
       // Quick Add Flashcard

@@ -934,6 +934,13 @@
             </div>
           </div>
 
+          <details id="mockPdfDebugDetails" class="mt-3 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5 text-left dark:border-slate-800 dark:bg-slate-800/40">
+            <summary class="cursor-pointer select-none text-xs font-bold text-slate-600 hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-400">
+              PDF'ten okunan satırları incele (<span id="mockPdfLineCount">0</span> satır)
+            </summary>
+            <pre id="mockPdfRawLines" class="mt-2 max-h-56 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-900 p-3 font-mono text-[11px] leading-relaxed text-slate-100">Henüz PDF yüklenmedi.</pre>
+          </details>
+
           <!-- Quick Mock Exam Entry Form -->
           <div class="mt-5 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -3512,9 +3519,192 @@
       }
     }
 
+    function normalizeTrUpper(str) {
+      return String(str || '')
+        .normalize('NFC')
+        .replace(/\u0307/g, '')
+        .replace(/[İIıi]/g, 'I')
+        .replace(/[Şş]/g, 'S')
+        .replace(/[Ğğ]/g, 'G')
+        .replace(/[Üü]/g, 'U')
+        .replace(/[Öö]/g, 'O')
+        .replace(/[Çç]/g, 'C')
+        .toUpperCase()
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function normalizeDecimalCommas(str) {
+      return String(str || '').replace(/(\d),(\d)/g, '$1.$2');
+    }
+
+    function reconstructPdfLines(items) {
+      const rows = [];
+      (items || []).forEach(item => {
+        const str = String(item?.str || '').trim();
+        if (!str) return;
+        const y = Number(item.transform?.[5] ?? 0);
+        const x = Number(item.transform?.[4] ?? 0);
+        let row = rows.find(r => Math.abs(r.y - y) <= 3);
+        if (!row) {
+          row = { y, items: [] };
+          rows.push(row);
+        }
+        row.items.push({ x, str });
+      });
+      rows.sort((a, b) => b.y - a.y);
+      return rows.map(r => {
+        r.items.sort((a, b) => a.x - b.x);
+        return r.items.map(i => i.str).join(' ').replace(/\s+/g, ' ').trim();
+      }).filter(Boolean);
+    }
+
+    function detectExamTypeFromLines(lines) {
+      const normLines = lines.map(l => normalizeTrUpper(l));
+      const headerNorm = normLines.slice(0, 15).join('\n');
+
+      const hasMsuHeader = /\bMSU\b/.test(headerNorm);
+      const hasTytHeader = /\bTYT\b/.test(headerNorm);
+      const hasAytHeader = /\bAYT\b/.test(headerNorm);
+
+      const hasAytSubjectRow = normLines.some(l =>
+        /\bTURK DILI VE EDEBIYATI\b|\bT\.?\s*D\.?\s*VE\s*EDEBIYAT|\bEDEBIYAT\s*-?\s*SOSYAL\b|\bEDEBIYAT\b|\bTARIH\s*-?\s*1\b|\bCOGRAFYA\s*-?\s*1\b/.test(l)
+      );
+      const hasTytTurkceRow = normLines.some(l => /\bTURKCE\b/.test(l) && /\d/.test(l));
+      const hasTytFenOrSosRow = normLines.some(l =>
+        (/\bFEN BILIMLERI\b|\bFEN\b|\bSOSYAL BILIMLER\b|\bSOSYAL\b/.test(l)) &&
+        !/SOSYAL\s*-?\s*2|SOS\s*-?\s*2|EDEBIYAT/.test(l) &&
+        /\d/.test(l)
+      );
+      const hasTytSubjectRows = hasTytTurkceRow && hasTytFenOrSosRow;
+
+      if (hasMsuHeader) return 'MSÜ';
+      if (hasTytHeader && !hasAytHeader) return 'TYT';
+      if (hasTytSubjectRows && !hasAytSubjectRow) return 'TYT';
+      if (hasAytHeader || hasAytSubjectRow) return 'AYT EA';
+      return 'TYT';
+    }
+
+    function extractStrictSubjectFromLines(lines, includePatterns, excludePatterns, maxQ) {
+      const isValidTriple = (dTok, yTok, netTok) => {
+        if (!dTok || !yTok || !netTok) return false;
+        if (!dTok.isInt || !yTok.isInt) return false;
+        if (dTok.val < 0 || yTok.val < 0 || dTok.val + yTok.val > maxQ) return false;
+        if (netTok.val < -(maxQ / 4) - 0.01 || netTok.val > maxQ + 0.01) return false;
+        return Math.abs((dTok.val - yTok.val / 4) - netTok.val) <= 0.05;
+      };
+
+      for (const rawLine of lines) {
+        const normLine = normalizeTrUpper(rawLine);
+        if (/^\s*(TOPLAM|GENEL|ORTALAMA|PUAN|SIRALAMA)\b/.test(normLine)) continue;
+        if (!includePatterns.some(rx => rx.test(normLine))) continue;
+        if (excludePatterns.some(rx => rx.test(normLine))) continue;
+
+        const cleanLine = normalizeDecimalCommas(rawLine);
+        const matches = cleanLine.match(/-?\d+(?:\.\d+)?/g) || [];
+        const t = matches
+          .map(raw => ({ raw, val: Number(raw), isInt: /^-?\d+$/.test(raw) }))
+          .filter(tok => Number.isFinite(tok.val));
+
+        if (t.length < 3) continue;
+
+        // Pass 1: 5-column full table: Soru(maxQ), D, Y, B, Net
+        for (let i = 0; i <= t.length - 5; i++) {
+          if (t[i].isInt && t[i].val === maxQ && t[i + 3].isInt && t[i + 1].val + t[i + 2].val + t[i + 3].val === maxQ) {
+            if (isValidTriple(t[i + 1], t[i + 2], t[i + 4])) {
+              return { d: t[i + 1].val, y: t[i + 2].val, net: +t[i + 4].val.toFixed(2) };
+            }
+          }
+        }
+
+        // Pass 2: 4-column table with B: D, Y, B, Net (D+Y+B === maxQ)
+        const startP2 = (t[0].isInt && t[0].val === maxQ && t.length >= 5) ? 1 : 0;
+        for (let i = startP2; i <= t.length - 4; i++) {
+          if (t[i + 2].isInt && t[i].val + t[i + 1].val + t[i + 2].val === maxQ && isValidTriple(t[i], t[i + 1], t[i + 3])) {
+            return { d: t[i].val, y: t[i + 1].val, net: +t[i + 3].val.toFixed(2) };
+          }
+        }
+
+        // Pass 3: 4-column table with Soru(maxQ): Soru(maxQ), D, Y, Net
+        for (let i = 0; i <= t.length - 4; i++) {
+          if (t[i].isInt && t[i].val === maxQ && isValidTriple(t[i + 1], t[i + 2], t[i + 3])) {
+            return { d: t[i + 1].val, y: t[i + 2].val, net: +t[i + 3].val.toFixed(2) };
+          }
+        }
+
+        // Pass 4: 3-column direct: D, Y, Net
+        const startP4 = (t.length >= 4 && t[0].isInt && t[0].val === maxQ) ? 1 : 0;
+        for (let i = startP4; i <= t.length - 3; i++) {
+          if (isValidTriple(t[i], t[i + 1], t[i + 2])) {
+            return { d: t[i].val, y: t[i + 1].val, net: +t[i + 2].val.toFixed(2) };
+          }
+        }
+
+        // Pass 5: Loose 4-column D, Y, B, Net (D+Y+B <= maxQ)
+        const startP5 = (t.length >= 5 && t[0].isInt && t[0].val === maxQ) ? 1 : 0;
+        for (let i = startP5; i <= t.length - 4; i++) {
+          if (t[i + 2].isInt && t[i + 2].val >= 0 && t[i].val + t[i + 1].val + t[i + 2].val <= maxQ && isValidTriple(t[i], t[i + 1], t[i + 3])) {
+            return { d: t[i].val, y: t[i + 1].val, net: +t[i + 3].val.toFixed(2) };
+          }
+        }
+      }
+      return null;
+    }
+
+    function parseEdesisLines(lines, fileName = '', fallbackDate = '') {
+      const detectedType = detectExamTypeFromLines(lines);
+      const fullText = lines.join('\n');
+
+      // Detect date (DD.MM.YYYY, DD/MM/YYYY, YYYY-MM-DD)
+      let detectedDate = fallbackDate || (typeof getTodayStr === 'function' ? getTodayStr() : '');
+      const trDate = fullText.match(/\b(0?[1-9]|[12]\d|3[01])[./-](0?[1-9]|1[0-2])[./-](20\d{2})\b/);
+      const isoDate = fullText.match(/\b(20\d{2})[-./](0?[1-9]|1[0-2])[-./](0?[1-9]|[12]\d|3[01])\b/);
+      if (trDate) detectedDate = `${trDate[3]}-${String(trDate[2]).padStart(2, '0')}-${String(trDate[1]).padStart(2, '0')}`;
+      else if (isoDate) detectedDate = `${isoDate[1]}-${String(isoDate[2]).padStart(2, '0')}-${String(isoDate[3]).padStart(2, '0')}`;
+
+      // Detect exam name from first 15 lines
+      let detectedName = String(fileName || '').replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
+      const topLines = lines.slice(0, 15);
+      const labeledLine = topLines.find(l => /(?:SINAV\s*ADI|DENEME\s*ADI|SINAV)\s*[:\-]\s*(.+)/i.test(normalizeTrUpper(l)));
+      const titleLine = labeledLine || topLines.find(l => {
+        const u = normalizeTrUpper(l);
+        return /\b(TYT|AYT|MSU)\b/.test(u) && l.length <= 65 && !/^(TYT|AYT|MSU)\s+PUAN/i.test(u);
+      });
+      if (titleLine) {
+        const m = titleLine.match(/(?:SINAV\s*ADI|DENEME\s*ADI|SINAV)\s*[:\-]\s*(.+)/i);
+        detectedName = (m ? m[1] : titleLine).trim().slice(0, 60);
+      }
+
+      const rules = detectedType === 'AYT EA'
+        ? [
+            { key: 'mat', label: 'AYT Matematik', maxQ: 40, inc: [/\bMATEMATIK\b/], exc: [/TEMEL MATEMATIK|TOPLAM|ORTALAMA/] },
+            { key: 'edb', label: 'AYT Edebiyat', maxQ: 24, inc: [/\bTURK DILI VE EDEBIYATI\b/, /\bT\.?\s*D\.?\s*VE\s*EDEBIYAT/, /\bEDEBIYAT\b/], exc: [/EDEBIYAT\s*-?\s*SOSYAL\s*-?\s*1\s*TOPLAM|TOPLAM|ORTALAMA/] },
+            { key: 'tar', label: 'AYT Tarih-1', maxQ: 10, inc: [/\bTARIH\s*-?\s*1\b/, /\bTARIH\b/], exc: [/TARIH\s*-?\s*2|TOPLAM|ORTALAMA/] },
+            { key: 'cog', label: 'AYT Coğrafya-1', maxQ: 6, inc: [/\bCOGRAFYA\s*-?\s*1\b/, /\bCOGRAFYA\b/], exc: [/COGRAFYA\s*-?\s*2|TOPLAM|ORTALAMA/] }
+          ]
+        : [
+            { key: 'tr', label: `${detectedType} Türkçe`, maxQ: 40, inc: [/\bTURKCE\b/], exc: [/EDEBIYAT|TOPLAM|ORTALAMA/] },
+            { key: 'sos', label: `${detectedType} Sosyal`, maxQ: 20, inc: [/\bSOSYAL BILIMLER\b/, /\bSOSYAL\b/], exc: [/SOSYAL\s*-?\s*2|SOS\s*-?\s*2|EDEBIYAT|TOPLAM|ORTALAMA/] },
+            { key: 'mat', label: `${detectedType} Matematik`, maxQ: 40, inc: [/\bTEMEL MATEMATIK\b/, /\bMATEMATIK\b/], exc: [/TOPLAM|ORTALAMA/] },
+            { key: 'fen', label: `${detectedType} Fen`, maxQ: 20, inc: [/\bFEN BILIMLERI\b/, /\bFEN\b/], exc: [/TOPLAM|ORTALAMA/] }
+          ];
+
+      const prefill = {};
+      const missingLabels = [];
+      rules.forEach(r => {
+        const res = extractStrictSubjectFromLines(lines, r.inc, r.exc, r.maxQ);
+        if (res) prefill[r.key] = res;
+        else missingLabels.push(r.label);
+      });
+
+      return { detectedType, detectedName, detectedDate, prefill, missingLabels };
+    }
+
     async function parseEdesisPdf(file) {
       const statusEl = document.getElementById('mockPdfStatus');
-      if (!file || !/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') {
+      const rawPreEl = document.getElementById('mockPdfRawLines');
+      const lineCntEl = document.getElementById('mockPdfLineCount');
+      if (!file || (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf')) {
         showToast('Lütfen geçerli bir PDF dosyası seç.', 'error');
         return;
       }
@@ -3531,94 +3721,17 @@
         for (let p = 1; p <= pdf.numPages; p++) {
           const page = await pdf.getPage(p);
           const content = await page.getTextContent();
-          const rows = [];
-          content.items.forEach(item => {
-            const str = (item.str || '').trim();
-            if (!str) return;
-            const y = Math.round(item.transform[5] / 4) * 4;
-            let row = rows.find(r => Math.abs(r.y - y) <= 4);
-            if (!row) { row = { y, items: [] }; rows.push(row); }
-            row.items.push({ x: item.transform[4], str });
-          });
-          rows.sort((a, b) => b.y - a.y);
-          rows.forEach(r => {
-            r.items.sort((a, b) => a.x - b.x);
-            lines.push(r.items.map(i => i.str).join(' '));
-          });
-        }
-        const fullText = lines.join('\n');
-
-        // Detect exam type
-        let detectedType = 'TYT';
-        if (/\bMS[ÜU]\b/i.test(fullText)) detectedType = 'MSÜ';
-        else if (/\bAYT\b/i.test(fullText) || /EDEB[İI]YAT|TAR[İI]H\s*-?\s*1|CO[ĞG]RAFYA\s*-?\s*1/i.test(fullText)) detectedType = 'AYT EA';
-
-        // Detect date (DD.MM.YYYY or DD/MM/YYYY or YYYY-MM-DD)
-        let detectedDate = getTodayStr();
-        const isoDate = fullText.match(/\b(20\d{2})[-./](\d{2})[-./](\d{2})\b/);
-        const trDate = fullText.match(/\b(\d{2})[./-](\d{2})[./-](20\d{2})\b/);
-        if (trDate) detectedDate = `${trDate[3]}-${trDate[2]}-${trDate[1]}`;
-        else if (isoDate) detectedDate = `${isoDate[1]}-${isoDate[2]}-${isoDate[3]}`;
-
-        // Detect exam name
-        let detectedName = file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
-        const examLine = lines.find(l => /(?:SINAV ADI|DENEME ADI|SINAV)\s*[:\-]\s*(.+)/i.test(l))
-          || lines.find(l => /(TYT|AYT|MS[ÜU]).{2,40}/i.test(l) && l.length <= 65);
-        if (examLine) {
-          const m = examLine.match(/(?:SINAV ADI|DENEME ADI|SINAV)\s*[:\-]\s*(.+)/i);
-          detectedName = (m ? m[1] : examLine).trim().slice(0, 60);
+          lines.push(...reconstructPdfLines(content.items));
         }
 
-        // Helper to match subject line and extract D, Y, Net (or Net alone)
-        const extractSubject = (patterns, maxQ) => {
-          for (const line of lines) {
-            if (!patterns.some(rx => rx.test(line))) continue;
-            const nums = (line.match(/-?\d+(?:[.,]\d+)?/g) || [])
-              .map(n => Number(n.replace(',', '.')))
-              .filter(n => Number.isFinite(n) && n >= -15 && n <= maxQ + 5);
-            // Try D, Y, Net triple
-            for (let i = 0; i <= nums.length - 3; i++) {
-              const d = nums[i], y = nums[i + 1], net = nums[i + 2];
-              if (d >= 0 && y >= 0 && d + y <= maxQ && Math.abs((d - y / 4) - net) <= 0.35) {
-                return { d, y, net: +net.toFixed(2) };
-              }
-            }
-            // Fallback: D, Y, B, Net quadruple
-            for (let i = 0; i <= nums.length - 4; i++) {
-              const d = nums[i], y = nums[i + 1], net = nums[i + 3];
-              if (d >= 0 && y >= 0 && d + y <= maxQ && Math.abs((d - y / 4) - net) <= 0.35) {
-                return { d, y, net: +net.toFixed(2) };
-              }
-            }
-            // Fallback: last plausible net value on the line
-            if (nums.length >= 1) {
-              const lastNet = nums[nums.length - 1];
-              if (lastNet <= maxQ) return { d: '', y: '', net: +lastNet.toFixed(2) };
-            }
-          }
-          return null;
-        };
-
-        const prefill = {};
-        if (detectedType === 'AYT EA') {
-          const mat = extractSubject([/MATEMAT[İI]K/i], 40);
-          const edb = extractSubject([/EDEB[İI]YAT|T\.?\s*D[İI]L[İI]\s*VE\s*EDEB/i], 24);
-          const tar = extractSubject([/TAR[İI]H\s*-?\s*1|TAR[İI]H/i], 10);
-          const cog = extractSubject([/CO[ĞG]RAFYA\s*-?\s*1|CO[ĞG]RAFYA/i], 6);
-          if (mat) prefill.mat = mat;
-          if (edb) prefill.edb = edb;
-          if (tar) prefill.tar = tar;
-          if (cog) prefill.cog = cog;
-        } else {
-          const tr = extractSubject([/T[ÜU]RK[ÇC]E/i], 40);
-          const sos = extractSubject([/SOSYAL\s*B[İI]L[İI]MLER|SOSYAL/i], 20);
-          const mat = extractSubject([/MATEMAT[İI]K/i], 40);
-          const fen = extractSubject([/FEN\s*B[İI]L[İI]MLER[İI]|FEN/i], 20);
-          if (tr) prefill.tr = tr;
-          if (sos) prefill.sos = sos;
-          if (mat) prefill.mat = mat;
-          if (fen) prefill.fen = fen;
+        if (lineCntEl) lineCntEl.textContent = String(lines.length);
+        if (rawPreEl) {
+          rawPreEl.textContent = lines.length > 0
+            ? lines.map((l, idx) => `${String(idx + 1).padStart(2, '0')} | ${l}`).join('\n')
+            : 'PDF içinde okunabilir metin katmanı bulunamadı.';
         }
+
+        const { detectedType, detectedName, detectedDate, prefill, missingLabels } = parseEdesisLines(lines, file.name);
 
         document.getElementById('mockTypeSelect').value = detectedType;
         document.getElementById('mockNameInput').value = detectedName;
@@ -3626,12 +3739,16 @@
         renderMockFormSubjects(detectedType, prefill);
 
         const foundCount = Object.keys(prefill).length;
-        if (foundCount > 0) {
-          if (statusEl) statusEl.textContent = `${detectedType} karnesinden ${foundCount} ders ayrıştırıldı — kontrol edip Kaydet'e bas.`;
-          showToast(`PDF ayrıştırıldı (${foundCount} ders ön-dolduruldu). Kontrol edip kaydedebilirsin.`, 'success');
+        if (foundCount > 0 && missingLabels.length === 0) {
+          if (statusEl) statusEl.textContent = `${detectedType} karnesinden ${foundCount}/${foundCount} ders doğrulandı — kontrol edip Kaydet'e bas.`;
+          showToast(`${detectedType} PDF ayrıştırıldı (${foundCount} ders tam doğrulandı).`, 'success');
+        } else if (foundCount > 0) {
+          const missingText = missingLabels.join(', ');
+          if (statusEl) statusEl.textContent = `${detectedType}: ${foundCount} ders dolduruldu; eşleşmeyenler boş bırakıldı (${missingText}).`;
+          showToast(`${detectedType}: ${foundCount} ders dolduruldu. Boş kalanlar (${missingText}) için satırları kontrol et.`, 'info');
         } else {
-          if (statusEl) statusEl.textContent = 'PDF okundu ancak ders satırları otomatik eşleşmedi; değerleri elle girebilirsin.';
-          showToast('PDF okundu ama standart Edesis ders satırı bulunamadı.', 'info');
+          if (statusEl) statusEl.textContent = `${detectedType} seçildi ancak kesin D/Y/Net eşleşmesi bulunamadı; boş bırakıldı.`;
+          showToast('Kesin D/Y/Net satırı eşleşmedi. Aşağıdaki "PDF\'ten okunan satırları incele" kutusuna bakabilirsin.', 'info');
         }
       } catch (err) {
         if (statusEl) statusEl.textContent = 'PDF okunamadı.';

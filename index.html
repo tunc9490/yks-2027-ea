@@ -409,9 +409,26 @@
           <div id="pastPdfImportPanel" class="mt-4 hidden rounded-2xl border border-amber-200/80 bg-white p-4 dark:border-amber-900/50 dark:bg-slate-900/90">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">PDF'ten Çıkmış Soru Ayrıştırıcı (pdf.js + Gemini AI)</h3>
-              <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Tek seferde en fazla 5 sayfa · Yalnızca localStorage</span>
+              <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Otomatik 4'lü paketleme · Yalnızca localStorage</span>
             </div>
-            <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-4">
+
+            <!-- Scan Mode & Paragraph Filter -->
+            <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-800/40">
+              <label class="inline-flex cursor-pointer items-center gap-1.5 font-bold text-slate-800 dark:text-slate-100">
+                <input id="pastPdfModeAuto" type="radio" name="pastPdfMode" value="auto" checked class="h-3.5 w-3.5 text-amber-600 focus:ring-amber-500" />
+                <span>Tüm kitapçığı otomatik tara (EA derslerini ayıkla)</span>
+              </label>
+              <label class="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-slate-600 dark:text-slate-300">
+                <input id="pastPdfModeManual" type="radio" name="pastPdfMode" value="manual" class="h-3.5 w-3.5 text-amber-600 focus:ring-amber-500" />
+                <span>Manuel sayfa aralığı</span>
+              </label>
+              <label class="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-indigo-700 dark:text-indigo-300 sm:ml-auto">
+                <input id="pastPdfSkipParagraphs" type="checkbox" checked class="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                <span>TYT Türkçe'de paragraf sorularını atla (sadece Dil Bilgisi al)</span>
+              </label>
+            </div>
+
+            <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div class="sm:col-span-2">
                 <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Çıkmış Soru PDF Dosyası</span>
                 <div class="mt-1 flex flex-wrap items-center gap-2">
@@ -424,28 +441,43 @@
                 <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Sınav Etiketi</span>
                 <input id="pastPdfLabelInput" type="text" placeholder="örn. 2024 TYT" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-900 focus:border-amber-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
               </label>
-              <div class="grid grid-cols-2 gap-2">
-                <label class="block">
-                  <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Başlangıç Syf</span>
-                  <input id="pastPdfPageStart" type="number" min="1" value="1" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-bold text-slate-900 focus:border-amber-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
-                </label>
-                <label class="block">
-                  <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Bitiş Syf</span>
-                  <input id="pastPdfPageEnd" type="number" min="1" value="5" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-bold text-slate-900 focus:border-amber-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
-                </label>
-              </div>
+            </div>
+
+            <div id="pastPdfManualRangeWrap" class="mt-3 hidden grid-cols-2 gap-3 sm:max-w-xs">
+              <label class="block">
+                <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Başlangıç Sayfa</span>
+                <input id="pastPdfPageStart" type="number" min="1" value="1" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-bold text-slate-900 focus:border-amber-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+              </label>
+              <label class="block">
+                <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Bitiş Sayfa</span>
+                <input id="pastPdfPageEnd" type="number" min="1" value="5" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-bold text-slate-900 focus:border-amber-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+              </label>
             </div>
 
             <div class="mt-3">
               <label class="block">
                 <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Cevap Anahtarı (İsteğe Bağlı)</span>
-                <input id="pastPdfAnswerKey" type="text" placeholder="örn. 1-A, 2-C, 3-E, 4-B..." class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-amber-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                <input id="pastPdfAnswerKey" type="text" placeholder="İsteğe bağlı (boş bırakırsan PDF sonundaki cevap anahtarı otomatik bulunur): 1-A, 2-C..." class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-amber-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
               </label>
             </div>
 
             <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <span id="pastPdfParseStatus" class="text-xs font-semibold text-slate-500 dark:text-slate-400">PDF seçip sayfa aralığını belirle (en fazla 5 sayfa).</span>
-              <button id="pastPdfParseBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:from-violet-700 hover:to-indigo-700 transition">✨ PDF'i Çözümle ve Konulara Ayır</button>
+              <span id="pastPdfParseStatus" class="text-xs font-semibold text-slate-500 dark:text-slate-400">Tam TYT/AYT/MSÜ PDF'ini seç; EA sayfaları ve cevap anahtarı otomatik bulunur.</span>
+              <div class="flex items-center gap-2">
+                <button id="pastPdfStopBtn" type="button" class="hidden rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 transition dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300">Durdur</button>
+                <button id="pastPdfParseBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:from-violet-700 hover:to-indigo-700 transition">✨ Tüm Kitapçığı Tara ve Ayıkla</button>
+              </div>
+            </div>
+
+            <!-- Live Progress Bar -->
+            <div id="pastPdfProgressWrap" class="mt-3 hidden rounded-xl border border-indigo-200/80 bg-indigo-50/60 p-3 dark:border-indigo-900/50 dark:bg-indigo-950/30">
+              <div class="flex items-center justify-between gap-2 text-xs font-bold text-indigo-800 dark:text-indigo-200">
+                <span id="pastPdfProgressText">Hazırlanıyor...</span>
+                <span id="pastPdfProgressPct">0%</span>
+              </div>
+              <div class="mt-2 h-2 w-full overflow-hidden rounded-full bg-indigo-100 dark:bg-indigo-950">
+                <div id="pastPdfProgressBar" class="h-full rounded-full bg-gradient-to-r from-violet-600 to-indigo-600 transition-all duration-300" style="width: 0%"></div>
+              </div>
             </div>
 
             <!-- Preview List -->
@@ -4286,7 +4318,9 @@
       let data = null;
       try { data = await res.json(); } catch (e) {}
       if (!res.ok) {
-        throw new Error(formatGeminiError(res.status, data?.error?.message, model));
+        const err = new Error(formatGeminiError(res.status, data?.error?.message, model));
+        err.status = res.status;
+        throw err;
       }
       const text = (data?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
       if (!text.trim()) throw new Error('Gemini API boş yanıt döndürdü.');
@@ -4500,9 +4534,10 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
       }
     }
 
-    // --- PAST EXAMS (ÇIKMIŞ SORULAR) & PDF IMPORTER ---
+    // --- PAST EXAMS (ÇIKMIŞ SORULAR) & FULL-BOOKLET AUTO PDF IMPORTER (v8) ---
     let pastPdfPreviewItems = [];
     let selectedPastPdfFile = null;
+    let pastPdfAbortRequested = false;
 
     function guessExamLabelFromFileName(fileName) {
       const clean = String(fileName || '').replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
@@ -4519,13 +4554,142 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
       return clean.slice(0, 32) || 'Çıkmış Sınav';
     }
 
-    function buildPastExamPdfPrompt(extractedText, examLabel, answerKeyText = '') {
+    function isAnswerKeyPage(pageText) {
+      const norm = normalizeTrUpper(pageText || '');
+      if (!norm) return false;
+      if (/\bCEVAP ANAHTARI\b/.test(norm)) return true;
+      const pairs = norm.match(/\b\d{1,2}\s*[.)\-:]\s*[A-E]\b/g) || [];
+      return pairs.length >= 15;
+    }
+
+    function extractAnswerKeyFromPages(pages) {
+      if (!Array.isArray(pages) || pages.length === 0) return { keyPageNums: [], keyText: '' };
+      const matched = [];
+      const tail = pages.slice(-3);
+      for (let i = tail.length - 1; i >= 0; i--) {
+        if (isAnswerKeyPage(tail[i].text)) matched.unshift(tail[i]);
+      }
+      if (matched.length === 0) {
+        for (const p of pages) {
+          if (isAnswerKeyPage(p.text)) matched.push(p);
+        }
+      }
+      return {
+        keyPageNums: matched.map(p => p.pageNum),
+        keyText: matched.map(p => p.text).join('\n\n').trim()
+      };
+    }
+
+    function getRelevantAnswerKeySlice(keyText, category) {
+      const raw = String(keyText || '').trim();
+      if (!raw) return '';
+      const lines = raw.split(/\r?\n/);
+      const normLines = lines.map(l => normalizeTrUpper(l));
+      const sectionRxMap = {
+        ea_turkce: /\bTURKCE TESTI\b|\bTYT TURKCE\b|\bTURKCE\b/,
+        ea_sosyal: /\bSOSYAL BILIMLER TESTI\b|\bSOSYAL BILIMLER\b/,
+        ea_tde_sos1: /\bTURK DILI VE EDEBIYATI\b|\bTDE\s*-?\s*SOS/
+      };
+      const stopRx = /\b(TEMEL MATEMATIK|MATEMATIK TESTI|FEN BILIMLERI|SOSYAL BILIMLER\s*-?\s*2|YABANCI DIL|INGILIZCE|TURKCE TESTI|SOSYAL BILIMLER TESTI|TURK DILI VE EDEBIYATI)\b/;
+      const targetRx = sectionRxMap[category];
+      if (!targetRx) return raw.slice(0, 3500);
+
+      const startIdx = normLines.findIndex(l => targetRx.test(l));
+      if (startIdx < 0) return raw.slice(0, 3500);
+
+      const slice = [lines[startIdx]];
+      for (let i = startIdx + 1; i < lines.length; i++) {
+        const u = normLines[i];
+        if (stopRx.test(u) && !targetRx.test(u) && !/\b\d{1,2}\s*[.)\-:]\s*[A-E]\b/.test(u)) break;
+        slice.push(lines[i]);
+      }
+      const result = slice.join('\n').trim();
+      return result.length >= 25 ? result.slice(0, 3000) : raw.slice(0, 3500);
+    }
+
+    function classifyBookletPage(pageText, pageNum, totalPages) {
+      const raw = String(pageText || '').trim();
+      if (!raw) return 'skip';
+      if (isAnswerKeyPage(raw)) return 'answer_key';
+
+      const norm = normalizeTrUpper(raw);
+      const rawLines = raw.split(/\r?\n/).slice(0, 6).join(' ');
+      const header = normalizeTrUpper(rawLines) || norm.slice(0, 320);
+
+      const hasOptions = /\bA\s*\)/.test(raw) && /\bB\s*\)/.test(raw);
+      if (pageNum === 1 && !hasOptions) return 'skip';
+
+      // Explicit non-EA / cover / rules pages
+      if (/GENEL ACIKLAMA|SINAVDA UYULACAK KURALLAR|ADAYLARIN DIKKATINE|OPTIK FORM|BASARILAR DILERIZ|TEMEL MATEMATIK|\/MAT\b|MATEMATIK TESTI|FEN BILIMLERI|\/FEN\b|SOSYAL BILIMLER\s*-?\s*2|\/SOS2\b|\/SOS-2\b|YABANCI DIL|\/YDT\b|INGILIZCE TESTI/.test(header)) {
+        return 'skip';
+      }
+
+      // EA headers
+      if (/TDE\s*-?\s*SOS\s*-?\s*1|TURK DILI VE EDEBIYATI|SOSYAL BILIMLER\s*-?\s*1|\/TDE\b|\/EDB\b/.test(header)) {
+        return 'ea_tde_sos1';
+      }
+      if (/\/TUR\b|TURKCE TESTI|\bTURKCE\b/.test(header)) {
+        return 'ea_turkce';
+      }
+      if (/\/SOS\b|SOSYAL BILIMLER TESTI|\bSOSYAL BILIMLER\b/.test(header) && !/SOSYAL BILIMLER\s*-?\s*2|\/SOS2\b/.test(header)) {
+        return 'ea_sosyal';
+      }
+
+      // Fallback heuristic if header is missing
+      const hasFourOptions = hasOptions && /\bC\s*\)/.test(raw) && /\bD\s*\)/.test(raw);
+      const scienceCount = (norm.match(/\b(FIZIK|KIMYA|BIYOLOJI|MATEMATIK|GEOMETRI|FONKSIYON|TUKETIM|INTEGRAL|TUREV)\b/g) || []).length;
+      if (hasFourOptions && scienceCount === 0) return 'ea_generic';
+      return 'skip';
+    }
+
+    function chunkEaPages(eaPages, chunkSize = 4) {
+      const size = Math.max(1, Number(chunkSize) || 4);
+      const chunks = [];
+      let current = null;
+      for (const p of eaPages || []) {
+        if (!current || current.category !== p.category || current.pages.length >= size) {
+          current = { category: p.category, pages: [p], startPage: p.pageNum, endPage: p.pageNum };
+          chunks.push(current);
+        } else {
+          current.pages.push(p);
+          current.endPage = p.pageNum;
+        }
+      }
+      return chunks;
+    }
+
+    function makeQuestionFingerprint(q) {
+      const lbl = normalizeTrUpper(q?.kaynak_not || '');
+      const stem = normalizeTrUpper(q?.soru || '').replace(/[^A-Z0-9]/g, '').slice(0, 70);
+      return `${lbl}::${stem}`;
+    }
+
+    function deduplicatePastQuestions(existingQuestions, incomingQuestions) {
+      const seen = new Set((existingQuestions || []).map(makeQuestionFingerprint));
+      const unique = [];
+      let duplicateCount = 0;
+      for (const q of incomingQuestions || []) {
+        const fp = makeQuestionFingerprint(q);
+        if (seen.has(fp)) {
+          duplicateCount++;
+        } else {
+          seen.add(fp);
+          unique.push(q);
+        }
+      }
+      return { unique, duplicateCount };
+    }
+
+    function buildPastExamPdfPrompt(extractedText, examLabel, answerKeyText = '', opts = {}) {
       const ansNote = (answerKeyText || '').trim()
-        ? `\nKULLANICININ VERDİĞİ CEVAP ANAHTARI (öncelikli kullan):\n${answerKeyText.trim()}\n`
+        ? `\nCEVAP ANAHTARI (öncelikli ve birebir kullan):\n${answerKeyText.trim()}\n`
         : '\nCevap anahtarı verilmediyse bilgi birikiminle doğru şıkkı (0-4) kesinleştir.\n';
+      const paraNote = opts.skipParagraphs
+        ? '\n- ÖNEMLİ FİLTRE: TYT Türkçe testindeki uzun okuduğunu anlama / paragraf / ana düşünce / cümlede anlam sorularını ATLA; yalnızca DİL BİLGİSİ sorularını (Yazım Kuralları, Noktalama İşaretleri, Ses Olayları, Sözcükte Yapı, Sözcük Türleri, Cümlenin Ögeleri, Fiilimsiler, Anlatım Bozukluğu vb.) ve Sosyal / Edebiyat / Tarih-1 / Coğrafya-1 sorularını al.\n'
+        : '';
       return `Sen YKS Eşit Ağırlık çıkmış soru ayrıştırıcısısın. Aşağıdaki "${examLabel}" PDF metninden metin tabanlı çoktan seçmeli (A-E) soruları çıkar.${ansNote}
 KURALLAR:
-1. Her soruyu yalnızca şu 5 dersten birine ata: "AYT Edebiyat", "AYT Tarih-1", "AYT Coğrafya-1", "TYT Dil Bilgisi", "TYT Sosyal". (Eğer sayısal/fen sorusuysa veya harita, grafik, tablo, şekil, görsel gerektirdiği için metinden tek başına çözülemiyorsa o soruyu ATLA ve "skipped_visual_count" sayacını 1 artır.)
+1. Her soruyu yalnızca şu 5 dersten birine ata: "AYT Edebiyat", "AYT Tarih-1", "AYT Coğrafya-1", "TYT Dil Bilgisi", "TYT Sosyal". (Eğer sayısal/fen sorusuysa veya harita, grafik, tablo, şekil, görsel gerektirdiği için metinden tek başına çözülemiyorsa o soruyu ATLA ve "skipped_visual_count" sayacını 1 artır.)${paraNote}
 2. Her soru için MEB 2027 alt konusunu ("konu"), zorluk ("kolay" | "orta" | "zor") ve kısa açıklama ("aciklama") yaz.
 3. Şıklarda "A)", "B)" gibi harf öneklerini temizle; tam olarak 5 şık ver.
 4. Yalnızca geçerli JSON nesnesi döndür:
@@ -4655,6 +4819,37 @@ ${extractedText}`;
       if (solveBtn) solveBtn.disabled = filtered.length === 0;
     }
 
+    function updatePastPdfModeUI() {
+      const isManual = !!document.getElementById('pastPdfModeManual')?.checked;
+      const rangeWrap = document.getElementById('pastPdfManualRangeWrap');
+      const parseBtn = document.getElementById('pastPdfParseBtn');
+      if (rangeWrap) {
+        rangeWrap.classList.toggle('hidden', !isManual);
+        rangeWrap.classList.toggle('grid', isManual);
+      }
+      if (parseBtn && !parseBtn.disabled) {
+        parseBtn.textContent = isManual
+          ? '✨ Seçili Sayfaları Çözümle ve Ayıkla'
+          : '✨ Tüm Kitapçığı Tara ve Ayıkla';
+      }
+    }
+
+    function setPastPdfProgress(pct, text) {
+      const wrap = document.getElementById('pastPdfProgressWrap');
+      const txtEl = document.getElementById('pastPdfProgressText');
+      const pctEl = document.getElementById('pastPdfProgressPct');
+      const barEl = document.getElementById('pastPdfProgressBar');
+      if (wrap) wrap.classList.remove('hidden');
+      const safePct = Math.min(100, Math.max(0, Math.round(pct)));
+      if (txtEl && text !== undefined) txtEl.textContent = text;
+      if (pctEl) pctEl.textContent = `${safePct}%`;
+      if (barEl) barEl.style.width = `${safePct}%`;
+    }
+
+    function sleepMs(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
     async function handlePastPdfFileSelect(file) {
       selectedPastPdfFile = file || null;
       const metaEl = document.getElementById('pastPdfFileMeta');
@@ -4677,7 +4872,7 @@ ${extractedText}`;
             endEl.max = String(pdf.numPages);
             endEl.value = String(Math.min(5, pdf.numPages));
           }
-          if (statusEl) statusEl.textContent = `PDF hazır (${pdf.numPages} sayfa). En fazla 5 sayfalık aralık seçip çözümleyebilirsin.`;
+          if (statusEl) statusEl.textContent = `PDF hazır (${pdf.numPages} sayfa). Tek tıkla tüm kitapçığı otomatik tarayabilirsin.`;
         } catch (err) {
           if (metaEl) metaEl.textContent = file.name;
           if (statusEl) statusEl.textContent = 'PDF sayfa sayısı okunamadı; yine de çözümlemeyi deneyebilirsin.';
@@ -4687,7 +4882,7 @@ ${extractedText}`;
       }
     }
 
-    function renderPastPdfPreview(skippedVisualCount = 0) {
+    function renderPastPdfPreview(skippedVisualCount = 0, duplicateCount = 0) {
       const wrap = document.getElementById('pastPdfPreviewWrap');
       const info = document.getElementById('pastPdfPreviewInfo');
       const list = document.getElementById('pastPdfPreviewList');
@@ -4701,8 +4896,11 @@ ${extractedText}`;
 
       wrap.classList.remove('hidden');
       if (selAll) selAll.checked = true;
-      const skipTxt = skippedVisualCount > 0 ? ` (${skippedVisualCount} görselli/şekilli veya kapsam dışı soru atlandı)` : '';
-      info.textContent = `${pastPdfPreviewItems.length} soru ayrıştırıldı${skipTxt}. Kaydetmek istediklerini seç:`;
+      const notes = [];
+      if (skippedVisualCount > 0) notes.push(`${skippedVisualCount} görselli/kapsam dışı soru atlandı`);
+      if (duplicateCount > 0) notes.push(`${duplicateCount} mükerrer soru elendi`);
+      const noteTxt = notes.length > 0 ? ` (${notes.join(', ')})` : '';
+      info.textContent = `${pastPdfPreviewItems.length} yeni soru ayrıştırıldı${noteTxt}. Kaydetmek istediklerini seç:`;
 
       list.innerHTML = pastPdfPreviewItems.map((q, idx) => `
         <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 hover:border-amber-300 dark:border-slate-800 dark:bg-slate-800/40">
@@ -4737,59 +4935,148 @@ ${extractedText}`;
         return;
       }
 
-      const startPage = Math.max(1, Number(document.getElementById('pastPdfPageStart')?.value) || 1);
-      const endPage = Math.max(startPage, Number(document.getElementById('pastPdfPageEnd')?.value) || startPage);
-      if (endPage - startPage + 1 > 5) {
-        showToast('Tek seferde en fazla 5 sayfa çözümleyebilirsin.', 'error');
-        return;
-      }
-
+      const isManual = !!document.getElementById('pastPdfModeManual')?.checked;
+      const skipParagraphs = !!document.getElementById('pastPdfSkipParagraphs')?.checked;
       const examLabel = (document.getElementById('pastPdfLabelInput')?.value || '').trim() || guessExamLabelFromFileName(selectedPastPdfFile.name);
-      const answerKeyText = document.getElementById('pastPdfAnswerKey')?.value || '';
+      const manualAnswerKey = (document.getElementById('pastPdfAnswerKey')?.value || '').trim();
       const statusEl = document.getElementById('pastPdfParseStatus');
+      const stopBtn = document.getElementById('pastPdfStopBtn');
       const model = getGeminiModel();
 
-      setButtonLoading(btn, true, 'PDF çözümleniyor...');
-      if (statusEl) statusEl.textContent = `Sayfa ${startPage}-${endPage} okunuyor ve Gemini AI ile konulara ayrılıyor...`;
+      pastPdfAbortRequested = false;
+      setButtonLoading(btn, true, 'Ön tarama yapılıyor...');
+      if (stopBtn) stopBtn.classList.remove('hidden');
+      setPastPdfProgress(5, 'PDF sayfaları tarayıcıda okunuyor (0 API token)...');
+
+      const collected = [];
+      let totalSkippedVisual = 0;
 
       try {
         window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
         const arrayBuf = await selectedPastPdfFile.arrayBuffer();
         const pdf = await window.pdfjsLib.getDocument({ data: arrayBuf }).promise;
-        const safeEnd = Math.min(endPage, pdf.numPages);
-        const pagesText = [];
-        for (let p = startPage; p <= safeEnd; p++) {
+        const totalPages = pdf.numPages;
+
+        let startRead = 1;
+        let endRead = totalPages;
+        if (isManual) {
+          startRead = Math.max(1, Number(document.getElementById('pastPdfPageStart')?.value) || 1);
+          endRead = Math.min(totalPages, Math.max(startRead, Number(document.getElementById('pastPdfPageEnd')?.value) || startRead));
+        }
+
+        const readPages = [];
+        for (let p = startRead; p <= endRead; p++) {
+          if (pastPdfAbortRequested) break;
           const page = await pdf.getPage(p);
           const content = await page.getTextContent();
-          const pageLines = reconstructPdfLines(content.items);
-          if (pageLines.length > 0) pagesText.push(`--- SAYFA ${p} ---\n` + pageLines.join('\n'));
-        }
-        const extractedText = pagesText.join('\n\n').trim();
-        if (!extractedText) {
-          throw new Error('Seçilen sayfalarda okunabilir metin katmanı bulunamadı (taranmış görsel PDF olabilir).');
+          const lines = reconstructPdfLines(content.items);
+          readPages.push({ pageNum: p, text: lines.join('\n') });
         }
 
-        const prompt = buildPastExamPdfPrompt(extractedText, examLabel, answerKeyText);
-        const rawText = await callGeminiGenerateContent(apiKey, model, {
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            temperature: 0.2
+        if (pastPdfAbortRequested) {
+          if (statusEl) statusEl.textContent = 'Tarama kullanıcı tarafından durduruldu.';
+          return;
+        }
+
+        let autoKey = { keyPageNums: [], keyText: '' };
+        let chunks = [];
+
+        if (isManual) {
+          const manualPages = readPages
+            .filter(p => p.text.trim().length > 0)
+            .map(p => ({ ...p, category: classifyBookletPage(p.text, p.pageNum, totalPages) }));
+          chunks = chunkEaPages(manualPages.length > 0 ? manualPages : [], 4);
+        } else {
+          autoKey = extractAnswerKeyFromPages(readPages);
+          const eaPages = readPages
+            .map(p => ({ ...p, category: classifyBookletPage(p.text, p.pageNum, totalPages) }))
+            .filter(p => p.category.startsWith('ea_'));
+          chunks = chunkEaPages(eaPages, 4);
+
+          if (eaPages.length === 0) {
+            throw new Error('Otomatik taramada metin tabanlı EA sayfası bulunamadı (PDF taranmış görsel olabilir veya manuel sayfa aralığı deneyebilirsin).');
           }
-        });
+          const keyNote = manualAnswerKey
+            ? ' ve manuel cevap anahtarı'
+            : (autoKey.keyPageNums.length > 0 ? ` ve ${autoKey.keyPageNums.join(', ')}. sayfadaki cevap anahtarı` : '');
+          const summaryMsg = `${totalPages} sayfadan ${eaPages.length} EA sayfası${keyNote} bulundu, ${chunks.length} paket hâlinde işleniyor...`;
+          if (statusEl) statusEl.textContent = summaryMsg;
+          showToast(summaryMsg, 'info');
+        }
 
-        const { questions: parsedList, skippedVisualCount } = validatePastExamPdfPayload(rawText, examLabel);
-        pastPdfPreviewItems = parsedList;
-        renderPastPdfPreview(skippedVisualCount);
+        if (chunks.length === 0) {
+          throw new Error('Seçilen sayfalarda okunabilir metin katmanı bulunamadı.');
+        }
 
-        if (parsedList.length === 0) {
-          const msg = skippedVisualCount > 0
-            ? `Seçili sayfalardaki ${skippedVisualCount} soru görsel/kapsam dışı olduğu için atlandı; metin tabanlı EA sorusu bulunamadı.`
-            : 'Seçili sayfalardan uygun EA sorusu çıkarılamadı.';
+        for (let i = 0; i < chunks.length; i++) {
+          if (pastPdfAbortRequested) {
+            if (statusEl) statusEl.textContent = `Durduruldu. Şu ana kadar ${collected.length} soru çıkarıldı.`;
+            break;
+          }
+          const chunk = chunks[i];
+          const pct = 10 + Math.round((i / chunks.length) * 85);
+          setPastPdfProgress(pct, `Paket ${i + 1}/${chunks.length} işleniyor (Sayfa ${chunk.startPage}–${chunk.endPage})...`);
+          const chunkText = chunk.pages.map(p => `--- SAYFA ${p.pageNum} ---\n${p.text}`).join('\n\n');
+          const keyForChunk = manualAnswerKey || getRelevantAnswerKeySlice(autoKey.keyText, chunk.category);
+          const prompt = buildPastExamPdfPrompt(chunkText, examLabel, keyForChunk, { skipParagraphs });
+
+          let rawText = null;
+          let hitFatalRateLimit = false;
+          for (let attempt = 0; attempt < 2; attempt++) {
+            try {
+              rawText = await callGeminiGenerateContent(apiKey, model, {
+                contents: [{ role: 'user', parts: [{ text: prompt }] }],
+                generationConfig: {
+                  responseMimeType: 'application/json',
+                  temperature: 0.2
+                }
+              });
+              break;
+            } catch (reqErr) {
+              const is429 = reqErr?.status === 429 || /429|kota|hız sınırı|quota|rate/i.test(reqErr?.message || '');
+              if (is429 && attempt === 0 && !pastPdfAbortRequested) {
+                setPastPdfProgress(pct, `Hız limiti (429) — 5 sn beklenip paket ${i + 1}/${chunks.length} yeniden deneniyor...`);
+                await sleepMs(5000);
+                continue;
+              }
+              if (is429) {
+                hitFatalRateLimit = true;
+                showToast(`Kota/hız sınırına takıldı (Paket ${i + 1}). O ana kadar çıkarılan ${collected.length} soru korundu.`, 'error');
+                break;
+              }
+              throw reqErr;
+            }
+          }
+
+          if (hitFatalRateLimit) break;
+          if (rawText) {
+            const { questions: chunkQs, skippedVisualCount } = validatePastExamPdfPayload(rawText, examLabel);
+            totalSkippedVisual += skippedVisualCount;
+            collected.push(...chunkQs.map((q, qIdx) => ({ ...q, id: `cikmis_${Date.now()}_${i}_${qIdx}` })));
+          }
+
+          setPastPdfProgress(10 + Math.round(((i + 1) / chunks.length) * 85), `Paket ${i + 1}/${chunks.length} tamamlandı (${collected.length} soru bulundu).`);
+
+          if (i < chunks.length - 1 && !pastPdfAbortRequested) {
+            await sleepMs(1500);
+          }
+        }
+
+        const { unique, duplicateCount } = deduplicatePastQuestions(questions, collected);
+        pastPdfPreviewItems = unique;
+        renderPastPdfPreview(totalSkippedVisual, duplicateCount);
+        setPastPdfProgress(100, `Tamamlandı — ${unique.length} yeni soru önizlemeye hazır.`);
+
+        if (unique.length === 0) {
+          const msg = duplicateCount > 0
+            ? `Tüm sorular (${duplicateCount} adet) zaten havuzda mevcut.`
+            : (totalSkippedVisual > 0
+              ? `${totalSkippedVisual} görselli/kapsam dışı soru atlandı; yeni metin tabanlı EA sorusu bulunamadı.`
+              : 'Seçilen sayfalardan uygun EA sorusu çıkarılamadı.');
           if (statusEl) statusEl.textContent = msg;
           showToast(msg, 'info');
         } else {
-          const msg = `${parsedList.length} çıkmış soru önizlemeye hazır${skippedVisualCount > 0 ? ` (${skippedVisualCount} görselli soru atlandı)` : ''}.`;
+          const msg = `${unique.length} yeni çıkmış soru önizlemeye hazır${totalSkippedVisual > 0 ? ` (${totalSkippedVisual} görselli atlandı)` : ''}${duplicateCount > 0 ? ` (${duplicateCount} mükerrer elendi)` : ''}.`;
           if (statusEl) statusEl.textContent = msg;
           showToast(msg, 'success');
         }
@@ -4797,19 +5084,28 @@ ${extractedText}`;
         const msg = err.message || 'PDF çözümlenemedi.';
         if (statusEl) statusEl.textContent = msg;
         showToast(msg, 'error');
+        if (collected.length > 0) {
+          const { unique, duplicateCount } = deduplicatePastQuestions(questions, collected);
+          pastPdfPreviewItems = unique;
+          renderPastPdfPreview(totalSkippedVisual, duplicateCount);
+        }
       } finally {
+        pastPdfAbortRequested = false;
+        if (stopBtn) stopBtn.classList.add('hidden');
         setButtonLoading(btn, false);
+        updatePastPdfModeUI();
       }
     }
 
     function saveSelectedPastPdfQuestions() {
       const checks = [...document.querySelectorAll('.past-preview-check')];
-      const chosen = checks
+      const chosenRaw = checks
         .filter(c => c.checked)
         .map(c => pastPdfPreviewItems[Number(c.dataset.previewIdx)])
         .filter(Boolean);
+      const { unique: chosen, duplicateCount } = deduplicatePastQuestions(questions, chosenRaw);
       if (chosen.length === 0) {
-        showToast('Eklemek için en az bir soru seçmelisin.', 'error');
+        showToast(duplicateCount > 0 ? 'Seçilen sorular zaten havuzda mevcut.' : 'Eklemek için en az bir soru seçmelisin.', 'info');
         return;
       }
       questions.push(...chosen);
@@ -4819,7 +5115,8 @@ ${extractedText}`;
       document.getElementById('pastPdfImportPanel').classList.add('hidden');
       renderSettings();
       renderHome();
-      showToast(`${chosen.length} çıkmış soru tarayıcı havuzuna eklendi!`, 'success');
+      const dupTxt = duplicateCount > 0 ? ` (${duplicateCount} mükerrer atlandı)` : '';
+      showToast(`${chosen.length} çıkmış soru tarayıcı havuzuna eklendi${dupTxt}!`, 'success');
     }
 
     // --- EVENT LISTENERS ---
@@ -5329,6 +5626,13 @@ ${extractedText}`;
       });
       document.getElementById('pastPdfToggleBtn').addEventListener('click', () => {
         document.getElementById('pastPdfImportPanel').classList.toggle('hidden');
+        updatePastPdfModeUI();
+      });
+      document.getElementById('pastPdfModeAuto').addEventListener('change', updatePastPdfModeUI);
+      document.getElementById('pastPdfModeManual').addEventListener('change', updatePastPdfModeUI);
+      document.getElementById('pastPdfStopBtn').addEventListener('click', () => {
+        pastPdfAbortRequested = true;
+        showToast('Tarama durduruluyor; çıkarılan sorular önizlemeye aktarılacak.', 'info');
       });
       document.getElementById('pastPdfFileInput').addEventListener('change', (e) => {
         const file = e.target.files[0];

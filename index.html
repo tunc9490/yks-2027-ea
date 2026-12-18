@@ -83,6 +83,48 @@
     </div>
   </div>
 
+  <!-- Mini AI Question Generator Modal -->
+  <div id="aiGenModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 class="text-lg font-extrabold text-slate-900 dark:text-white">✨ AI Zayıf Konu Soru Üreticisi</h3>
+          <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">MEB 2027 Eşit Ağırlık müfredatına uygun 5 özgün soru üretip hemen test başlatır.</p>
+        </div>
+      </div>
+      <div class="mt-4 space-y-3">
+        <label class="block">
+          <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Ders / Hedef</span>
+          <select id="aiGenDers" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+            <option value="weak">Zayıf Konularım (Otomatik)</option>
+            <option value="AYT Edebiyat">AYT Edebiyat</option>
+            <option value="AYT Tarih-1">AYT Tarih-1</option>
+            <option value="AYT Coğrafya-1">AYT Coğrafya-1</option>
+            <option value="TYT Dil Bilgisi">TYT Dil Bilgisi</option>
+            <option value="TYT Sosyal">TYT Sosyal</option>
+          </select>
+        </label>
+        <label class="block">
+          <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Konu (İsteğe Bağlı)</span>
+          <input id="aiGenKonu" type="text" placeholder="örn. Servet-i Fünun, İslamiyet Öncesi Türk Tarihi..." class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+        </label>
+        <label class="block">
+          <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Zorluk Seviyesi</span>
+          <select id="aiGenZorluk" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+            <option value="kolay">Kolay</option>
+            <option value="orta" selected>Orta</option>
+            <option value="zor">Zor</option>
+          </select>
+        </label>
+        <p id="aiGenStatus" class="hidden rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300"></p>
+      </div>
+      <div class="mt-5 flex justify-end gap-2">
+        <button id="aiGenCancelBtn" type="button" class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">Vazgeç</button>
+        <button id="aiGenSubmitBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:from-violet-700 hover:to-indigo-700 transition">✨ 5 Özgün Soru Üret</button>
+      </div>
+    </div>
+  </div>
+
   <div class="mx-auto flex min-h-screen max-w-6xl flex-col px-4 py-4 sm:px-6 lg:px-8">
     <!-- Top Header -->
     <header class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white/90 px-4 py-3 shadow-sm backdrop-blur dark:border-slate-800 dark:bg-slate-900/90">
@@ -282,10 +324,15 @@
                 <p id="weakTopicDesc" class="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">Birkaç soru çözdüğünde en çok takıldığın konuları burada yakalayıp özel test çıkaracağım.</p>
               </div>
             </div>
-            <button id="weakTopicLaunchBtn" type="button" class="mt-3 inline-flex w-fit items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-amber-700 transition">
-              <i data-lucide="crosshair" class="h-3.5 w-3.5"></i>
-              <span id="weakTopicBtnLabel">Eksik Konulardan Test Başlat</span>
-            </button>
+            <div class="mt-3 flex flex-wrap items-center gap-2">
+              <button id="weakTopicLaunchBtn" type="button" class="inline-flex w-fit items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-amber-700 transition">
+                <i data-lucide="crosshair" class="h-3.5 w-3.5"></i>
+                <span id="weakTopicBtnLabel">Eksik Konulardan Test Başlat</span>
+              </button>
+              <button id="homeAiGenBtn" type="button" class="inline-flex w-fit items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:from-violet-700 hover:to-indigo-700 transition">
+                <span>✨ AI ile 5 Yeni Soru Üret</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -672,6 +719,48 @@
 
       <!-- SETTINGS / DATA VIEW -->
       <section id="view-settings" class="view-section hidden fade-up space-y-5">
+        <!-- Secure Gemini API Settings Card -->
+        <div class="rounded-2xl border border-violet-200/80 bg-white p-6 shadow-sm dark:border-violet-900/50 dark:bg-slate-900">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">✨ Gemini AI Soru Üreticisi Ayarları</h2>
+              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Kendi Google Gemini API anahtarınla zayıf olduğun konulardan MEB 2027 müfredatına uygun 5'li özgün testler üret.</p>
+            </div>
+            <span id="geminiKeyStatusBadge" class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">Anahtar Girilmedi</span>
+          </div>
+
+          <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label for="geminiApiKeyInput" class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Gemini API Anahtarı</label>
+              <div class="mt-1 flex items-center gap-1.5">
+                <input id="geminiApiKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="AIza..." class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono text-slate-900 focus:border-violet-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                <button id="geminiKeyToggleBtn" type="button" title="Anahtarı Göster / Gizle" aria-label="Anahtarı Göster / Gizle" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+                  <i id="geminiKeyEyeIcon" data-lucide="eye" class="h-4 w-4"></i>
+                </button>
+              </div>
+            </div>
+            <div>
+              <label for="geminiModelSelect" class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Gemini Modeli</label>
+              <select id="geminiModelSelect" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-900 focus:border-violet-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                <option value="gemini-3.8-flash">gemini-3.8-flash (Varsayılan — Hızlı &amp; Ücretsiz Katman Uyumlu)</option>
+                <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Çok Hızlı / Hafif)</option>
+                <option value="gemini-4-hydrogen">gemini-4-hydrogen (Yüksek Kalite — Ücretli Katman)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="mt-4 flex flex-wrap items-center gap-2">
+            <button id="geminiSaveKeyBtn" type="button" class="rounded-xl bg-violet-600 px-4 py-2 text-xs font-bold text-white hover:bg-violet-700 transition">Kaydet</button>
+            <button id="geminiTestKeyBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100 transition dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300">Bağlantıyı Test Et</button>
+            <button id="geminiDeleteKeyBtn" type="button" class="rounded-xl border border-rose-200 px-3.5 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 transition dark:border-rose-900/50 dark:text-rose-400 dark:hover:bg-rose-950/40">Anahtarı Sil</button>
+            <button id="settingsOpenAiGenBtn" type="button" class="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:from-violet-700 hover:to-indigo-700 transition">✨ AI Soru Üreticiyi Aç</button>
+          </div>
+
+          <p class="mt-3 text-[11px] text-slate-500 dark:text-slate-400">
+            🔒 Güvenlik: Anahtarın yalnızca bu tarayıcının yerel depolamasında (<code>yks_ea_gemini_api_key_v1</code>) tutulur; sunucuya kaydedilmez ve <strong>Tam Yedek JSON</strong> dosyasına asla eklenmez.
+          </p>
+        </div>
+
         <div class="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <h2 class="text-xl font-extrabold text-slate-900 dark:text-white">Soru Bankası &amp; Ayarlar</h2>
           <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -1022,7 +1111,9 @@
       pomo: 'yks_ea_pomo_v1',
       blitzBest: 'yks_ea_blitz_best_v1',
       eaSim: 'yks_ea_sim_v1',
-      mockExams: 'yks_ea_mock_exams_v1'
+      mockExams: 'yks_ea_mock_exams_v1',
+      geminiApiKey: 'yks_ea_gemini_api_key_v1',
+      geminiModel: 'yks_ea_gemini_model_v1'
     };
     const CURRENT_SEED_VERSION = 2;
     const DAY_NAMES_TR = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
@@ -3865,7 +3956,10 @@
                 <div class="h-full rounded-full ${barCls}" style="width: ${t.pct}%"></div>
               </div>
             </div>
-            <button type="button" data-practice-topic="${escapeHtml(t.topic)}" class="rounded-lg bg-indigo-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-indigo-700 transition">Bu Konudan Çöz</button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" data-practice-topic="${escapeHtml(t.topic)}" class="rounded-lg bg-indigo-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-indigo-700 transition">Bu Konudan Çöz</button>
+              <button type="button" data-ai-topic="${escapeHtml(t.topic)}" class="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-violet-600 to-indigo-600 px-3 py-1.5 text-[11px] font-bold text-white hover:from-violet-700 hover:to-indigo-700 transition">✨ AI ile 5 Yeni Soru Üret</button>
+            </div>
           </div>
         `;
       }).join('');
@@ -3878,6 +3972,326 @@
           startQuiz({ mode: 'practice', title: topicName, items: shuffle(pool), durationMin: 0 });
         });
       });
+
+      listEl.querySelectorAll('[data-ai-topic]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const topicName = btn.dataset.aiTopic;
+          const matchedQ = questions.find(q => q.konu === topicName);
+          generateAiQuestions({
+            ders: matchedQ?.ders || 'AYT Edebiyat',
+            konu: topicName,
+            zorluk: 'orta',
+            buttonEl: btn
+          });
+        });
+      });
+    }
+
+    // --- GEMINI AI WEAK-TOPIC QUESTION GENERATOR ---
+    const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-4-hydrogen'];
+    const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
+
+    function getGeminiApiKey() {
+      try { return (localStorage.getItem(STORAGE_KEYS.geminiApiKey) || '').trim(); }
+      catch (e) { return ''; }
+    }
+
+    function setGeminiApiKey(key) {
+      try { localStorage.setItem(STORAGE_KEYS.geminiApiKey, String(key || '').trim()); } catch (e) {}
+    }
+
+    function deleteGeminiApiKey() {
+      try { localStorage.removeItem(STORAGE_KEYS.geminiApiKey); } catch (e) {}
+    }
+
+    function getGeminiModel() {
+      try {
+        const val = localStorage.getItem(STORAGE_KEYS.geminiModel);
+        return GEMINI_MODELS.includes(val) ? val : DEFAULT_GEMINI_MODEL;
+      } catch (e) { return DEFAULT_GEMINI_MODEL; }
+    }
+
+    function setGeminiModel(model) {
+      const safe = GEMINI_MODELS.includes(model) ? model : DEFAULT_GEMINI_MODEL;
+      try { localStorage.setItem(STORAGE_KEYS.geminiModel, safe); } catch (e) {}
+      return safe;
+    }
+
+    function updateGeminiSettingsUI() {
+      const key = getGeminiApiKey();
+      const model = getGeminiModel();
+      const inputEl = document.getElementById('geminiApiKeyInput');
+      const selectEl = document.getElementById('geminiModelSelect');
+      const badgeEl = document.getElementById('geminiKeyStatusBadge');
+      if (inputEl) inputEl.value = key;
+      if (selectEl) selectEl.value = model;
+      if (badgeEl) {
+        if (key) {
+          badgeEl.textContent = 'Anahtar Kayıtlı ✓';
+          badgeEl.className = 'rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300';
+        } else {
+          badgeEl.textContent = 'Anahtar Girilmedi';
+          badgeEl.className = 'rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300';
+        }
+      }
+    }
+
+    function setButtonLoading(btn, isLoading, loadingText = 'Sorular hazırlanıyor...') {
+      if (!btn) return;
+      if (isLoading) {
+        if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.classList.add('opacity-75', 'cursor-not-allowed');
+        btn.innerHTML = `<svg class="h-3.5 w-3.5 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg><span>${escapeHtml(loadingText)}</span>`;
+      } else {
+        btn.disabled = false;
+        btn.classList.remove('opacity-75', 'cursor-not-allowed');
+        if (btn.dataset.origHtml) {
+          btn.innerHTML = btn.dataset.origHtml;
+          delete btn.dataset.origHtml;
+        }
+      }
+    }
+
+    function formatGeminiError(status, message, model) {
+      const raw = String(message || '');
+      if (status === 401 || status === 403 || /api key|permission|unauth/i.test(raw)) {
+        return 'API anahtarı geçersiz veya yetkisiz. Soru Yönetimi sekmesinden anahtarını kontrol et.';
+      }
+      if (status === 429 || /quota|rate|resource_exhausted/i.test(raw)) {
+        return `Kota veya hız sınırına ulaşıldı (${model}). Bir süre bekleyebilir veya gemini-3.8-flash modelini seçebilirsin.`;
+      }
+      if (status === 404 || /not found|unsupported/i.test(raw)) {
+        return `Seçili model (${model}) şu an kullanılamıyor. Ayarlardan farklı bir model seçip tekrar dene.`;
+      }
+      if (status === 400) {
+        return 'İstek biçimi veya API anahtarı hatalı (400).';
+      }
+      return raw ? `Gemini API hatası: ${raw}` : 'Gemini API bağlantısı kurulamadı. İnternet bağlantını kontrol et.';
+    }
+
+    function validateAiQuestionsPayload(rawText, fallbackDers, fallbackKonu, fallbackZorluk) {
+      const cleaned = String(rawText || '')
+        .trim()
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/```$/i, '')
+        .trim();
+      const parsed = JSON.parse(cleaned);
+      const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.questions) ? parsed.questions : null);
+      if (!Array.isArray(list)) throw new Error('Yapay zeka çıktısı geçerli bir soru dizisi içermiyor.');
+
+      const validSections = new Set(SECTIONS.map(s => s.id));
+      const baseTs = Date.now();
+      const validated = [];
+
+      list.forEach((q, idx) => {
+        if (!q || typeof q.soru !== 'string' || !q.soru.trim()) return;
+        if (!Array.isArray(q.siklar) || q.siklar.length !== 5 || q.siklar.some(s => typeof s !== 'string' || !s.trim())) return;
+        const ans = Number(q.dogru_cevap);
+        if (!Number.isInteger(ans) || ans < 0 || ans > 4) return;
+
+        let ders = typeof q.ders === 'string' && validSections.has(q.ders) ? q.ders : fallbackDers;
+        if (!validSections.has(ders)) ders = 'AYT Edebiyat';
+        const sinav = ders.startsWith('TYT') ? 'TYT' : 'AYT';
+        const zorluk = ['kolay', 'orta', 'zor'].includes(q.zorluk) ? q.zorluk : (['kolay', 'orta', 'zor'].includes(fallbackZorluk) ? fallbackZorluk : 'orta');
+        const konu = (typeof q.konu === 'string' && q.konu.trim()) ? q.konu.trim() : (fallbackKonu || 'Genel Tekrar');
+        const rawExpl = Array.isArray(q.sik_aciklamalari) ? q.sik_aciklamalari : [];
+        const sik_aciklamalari = q.siklar.map((_, sIdx) => {
+          const item = rawExpl[sIdx];
+          if (typeof item === 'string' && item.trim()) return item.trim();
+          return sIdx === ans ? 'Doğru cevap.' : 'Bu seçenek sorunun aradığı bilgiyi karşılamıyor.';
+        });
+
+        validated.push({
+          id: `ai_${baseTs}_${idx}`,
+          sinav,
+          ders,
+          konu,
+          zorluk,
+          kaynak: 'ai',
+          kaynak_not: 'MEB 2027 Müfredatı — Gemini AI',
+          soru: q.soru.trim(),
+          siklar: q.siklar.map(s => s.trim()),
+          dogru_cevap: ans,
+          sik_aciklamalari,
+          konu_ozeti: typeof q.konu_ozeti === 'string' ? q.konu_ozeti.trim() : ''
+        });
+      });
+
+      if (validated.length === 0) {
+        throw new Error('Üretilen sorular şema doğrulamasından geçemedi.');
+      }
+      return validated;
+    }
+
+    async function callGeminiGenerateContent(apiKey, model, payload) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey
+        },
+        body: JSON.stringify(payload)
+      });
+      let data = null;
+      try { data = await res.json(); } catch (e) {}
+      if (!res.ok) {
+        throw new Error(formatGeminiError(res.status, data?.error?.message, model));
+      }
+      const text = (data?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+      if (!text.trim()) throw new Error('Gemini API boş yanıt döndürdü.');
+      return text;
+    }
+
+    async function testGeminiConnection(btn) {
+      const inputVal = (document.getElementById('geminiApiKeyInput')?.value || '').trim();
+      const apiKey = inputVal || getGeminiApiKey();
+      const model = document.getElementById('geminiModelSelect')?.value || getGeminiModel();
+      if (!apiKey) {
+        showToast('Önce Gemini API anahtarını gir.', 'error');
+        return;
+      }
+      setButtonLoading(btn, true, 'Test ediliyor...');
+      try {
+        await callGeminiGenerateContent(apiKey, model, {
+          contents: [{ role: 'user', parts: [{ text: 'Sadece OK yaz.' }] }],
+          generationConfig: { maxOutputTokens: 16, temperature: 0 }
+        });
+        showToast(`Bağlantı başarılı (${model}) ✓`, 'success');
+      } catch (err) {
+        showToast(err.message || 'Bağlantı başarısız.', 'error');
+      } finally {
+        setButtonLoading(btn, false);
+      }
+    }
+
+    function openAiGenModal(preset = {}) {
+      const apiKey = getGeminiApiKey();
+      if (!apiKey) {
+        showToast('AI soru üretmek için önce Soru Yönetimi sekmesinde Gemini API anahtarını kaydet.', 'info');
+        setActiveView('settings');
+        setTimeout(() => { document.getElementById('geminiApiKeyInput')?.focus(); }, 100);
+        return;
+      }
+      const modal = document.getElementById('aiGenModal');
+      const dersEl = document.getElementById('aiGenDers');
+      const konuEl = document.getElementById('aiGenKonu');
+      const zorlukEl = document.getElementById('aiGenZorluk');
+      const statusEl = document.getElementById('aiGenStatus');
+
+      if (statusEl) { statusEl.textContent = ''; statusEl.classList.add('hidden'); }
+      if (dersEl) dersEl.value = preset.ders || 'weak';
+      if (zorlukEl) zorlukEl.value = preset.zorluk || 'orta';
+      if (konuEl) {
+        if (preset.konu !== undefined) {
+          konuEl.value = preset.konu;
+        } else {
+          const weak = getWeakTopics();
+          konuEl.value = weak.length > 0 ? weak.map(w => w.topic).join(', ') : '';
+        }
+      }
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeAiGenModal() {
+      const modal = document.getElementById('aiGenModal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function generateAiQuestions({ ders, konu, zorluk = 'orta', buttonEl = null } = {}) {
+      const apiKey = getGeminiApiKey();
+      if (!apiKey) {
+        showToast('AI soru üretmek için önce Gemini API anahtarını kaydet.', 'info');
+        closeAiGenModal();
+        setActiveView('settings');
+        setTimeout(() => { document.getElementById('geminiApiKeyInput')?.focus(); }, 100);
+        return;
+      }
+
+      const model = getGeminiModel();
+      const weakTopics = getWeakTopics();
+      let targetDers = ders;
+      let targetKonu = (konu || '').trim();
+
+      if (!targetDers || targetDers === 'weak') {
+        if (weakTopics.length > 0) {
+          const topWeak = weakTopics[0].topic;
+          const matched = questions.find(q => q.konu === topWeak);
+          targetDers = matched?.ders || 'AYT Edebiyat';
+          if (!targetKonu) targetKonu = weakTopics.map(w => w.topic).join(', ');
+        } else {
+          targetDers = 'AYT Edebiyat';
+          if (!targetKonu) targetKonu = 'Tanzimat ve Servet-i Fünun Edebiyatı';
+        }
+      } else if (!targetKonu) {
+        targetKonu = `${targetDers} Çekirdek Kazanımları`;
+      }
+
+      const sinav = targetDers.startsWith('TYT') ? 'TYT' : 'AYT';
+      const statusEl = document.getElementById('aiGenStatus');
+      if (statusEl) { statusEl.textContent = ''; statusEl.classList.add('hidden'); }
+
+      setButtonLoading(buttonEl, true, 'Sorular hazırlanıyor...');
+      try {
+        const prompt = `Sen deneyimli bir MEB 2027 YKS Eşit Ağırlık soru yazarısın.
+Aşağıdaki kriterlere göre TAM OLARAK 5 adet özgün, bilgi ve yorum gücü yüksek, MEB 2027 müfredatına birebir uygun çoktan seçmeli soru üret:
+- Sınav: ${sinav}
+- Ders: ${targetDers}
+- Hedef Konu(lar): ${targetKonu}
+- Zorluk: ${zorluk}
+
+ÇIKTI KURALI: Yalnızca geçerli bir JSON dizisi ([...]) döndür. Her eleman şu alanlara sahip olsun:
+{
+  "id": "ai_temp_1",
+  "sinav": "${sinav}",
+  "ders": "${targetDers}",
+  "konu": "Kısa konu adı",
+  "zorluk": "${zorluk}",
+  "kaynak": "ai",
+  "kaynak_not": "MEB 2027 Müfredatı — Gemini AI",
+  "soru": "Net soru kökü",
+  "siklar": ["A şıkkı metni (harf öneki olmadan)", "B şıkkı metni", "C şıkkı metni", "D şıkkı metni", "E şıkkı metni"],
+  "dogru_cevap": 0,
+  "sik_aciklamalari": ["A açıklaması", "B açıklaması", "C açıklaması", "D açıklaması", "E açıklaması"],
+  "konu_ozeti": "Tek cümlelik akılda kalıcı özet"
+}
+Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 arası tam sayı, "sik_aciklamalari" dizisinde her şık için ayrı açıklama olsun.`;
+
+        const rawText = await callGeminiGenerateContent(apiKey, model, {
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            temperature: 0.7
+          }
+        });
+
+        const validated = validateAiQuestionsPayload(rawText, targetDers, targetKonu, zorluk);
+        questions.push(...validated);
+        saveJSON(STORAGE_KEYS.questions, questions);
+        renderSettings();
+        renderHome();
+        closeAiGenModal();
+        showToast(`${validated.length} yeni soru üretildi!`, 'success');
+        startQuiz({
+          mode: 'practice',
+          title: `✨ AI Testi: ${targetKonu.slice(0, 32)}`,
+          items: validated,
+          durationMin: 0
+        });
+      } catch (err) {
+        const msg = err.message || 'Sorular üretilemedi.';
+        showToast(msg, 'error');
+        if (statusEl && !document.getElementById('aiGenModal')?.classList.contains('hidden')) {
+          statusEl.textContent = msg;
+          statusEl.classList.remove('hidden');
+        }
+      } finally {
+        setButtonLoading(buttonEl, false);
+      }
     }
 
     // --- EVENT LISTENERS ---
@@ -4323,8 +4737,60 @@
         showToast('Soru havuzuna eklendi! Hemen çözebilirsin.', 'success');
       });
 
+      // Gemini AI Settings & Question Generator
+      updateGeminiSettingsUI();
+      document.getElementById('geminiKeyToggleBtn').addEventListener('click', () => {
+        const inp = document.getElementById('geminiApiKeyInput');
+        const icon = document.getElementById('geminiKeyEyeIcon');
+        const show = inp.type === 'password';
+        inp.type = show ? 'text' : 'password';
+        if (icon) {
+          icon.setAttribute('data-lucide', show ? 'eye-off' : 'eye');
+          if (window.lucide) lucide.createIcons();
+        }
+      });
+      document.getElementById('geminiModelSelect').addEventListener('change', (e) => {
+        const chosen = setGeminiModel(e.target.value);
+        showToast(`Gemini modeli güncellendi: ${chosen}`, 'info');
+      });
+      document.getElementById('geminiSaveKeyBtn').addEventListener('click', () => {
+        const keyVal = document.getElementById('geminiApiKeyInput').value.trim();
+        if (!keyVal) {
+          showToast('Lütfen geçerli bir API anahtarı gir.', 'error');
+          return;
+        }
+        setGeminiApiKey(keyVal);
+        setGeminiModel(document.getElementById('geminiModelSelect').value);
+        updateGeminiSettingsUI();
+        showToast('Gemini API anahtarı güvenli şekilde tarayıcına kaydedildi.', 'success');
+      });
+      document.getElementById('geminiDeleteKeyBtn').addEventListener('click', () => {
+        deleteGeminiApiKey();
+        updateGeminiSettingsUI();
+        showToast('Gemini API anahtarı silindi.');
+      });
+      document.getElementById('geminiTestKeyBtn').addEventListener('click', (e) => {
+        testGeminiConnection(e.currentTarget);
+      });
+      document.getElementById('settingsOpenAiGenBtn').addEventListener('click', () => openAiGenModal());
+      document.getElementById('homeAiGenBtn').addEventListener('click', () => openAiGenModal());
+      document.getElementById('aiGenCancelBtn').addEventListener('click', closeAiGenModal);
+      document.getElementById('aiGenSubmitBtn').addEventListener('click', (e) => {
+        generateAiQuestions({
+          ders: document.getElementById('aiGenDers').value,
+          konu: document.getElementById('aiGenKonu').value,
+          zorluk: document.getElementById('aiGenZorluk').value,
+          buttonEl: e.currentTarget
+        });
+      });
+
       // Keyboard shortcuts (Modal, Quiz & Flashcards)
       window.addEventListener('keydown', (e) => {
+        const aiModalOpen = !document.getElementById('aiGenModal').classList.contains('hidden');
+        if (aiModalOpen) {
+          if (e.key === 'Escape') closeAiGenModal();
+          return;
+        }
         const modalOpen = !document.getElementById('confirmModal').classList.contains('hidden');
         if (modalOpen) {
           if (e.key === 'Escape') closeConfirm();

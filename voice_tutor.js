@@ -6,6 +6,7 @@
     model: 'yks_ea_gemini_model_v1',
     quota: 'yks_ea_ai_quota_v1',
     autoRead: 'yks_ea_voice_autoread_v1',
+    voicePrefs: 'yks_ea_voice_prefs_v1',
     pinnedNotes: 'yks_ea_pinned_notes_v1'
   };
 
@@ -422,6 +423,11 @@
   let speakingActive = false;
   let onSpeakingChangeCb = null;
 
+  const DEFAULT_SPEECH_RATE = 1.02;
+  const DEFAULT_SPEECH_PITCH = 1.0;
+  const DEFAULT_SPEECH_MAX_LEN = 280;
+  let onVoicesUpdateCb = null;
+
   function setSpeakingActive(next) {
     const val = !!next;
     if (speakingActive === val) return;
@@ -431,30 +437,154 @@
     }
   }
 
-  function pickTurkishVoice() {
-    if (!('speechSynthesis' in window) || typeof window.speechSynthesis.getVoices !== 'function') {
+  function normalizeSpeechRate(rate) {
+    const num = Number(rate);
+    if (!Number.isFinite(num) || num <= 0) return DEFAULT_SPEECH_RATE;
+    return Math.min(2.0, Math.max(0.5, Math.round(num * 100) / 100));
+  }
+
+  function getVoicePrefs() {
+    const raw = safeParseJSON(safeGetStorage(STORAGE_KEYS.voicePrefs), null);
+    const voiceName = raw && typeof raw.voiceName === 'string' ? raw.voiceName.trim() : '';
+    const rate = raw && raw.rate != null ? normalizeSpeechRate(raw.rate) : DEFAULT_SPEECH_RATE;
+    return { voiceName, rate };
+  }
+
+  function setVoicePrefs(partial) {
+    const current = getVoicePrefs();
+    const next = {
+      voiceName: partial && typeof partial.voiceName === 'string' ? partial.voiceName.trim() : current.voiceName,
+      rate: partial && partial.rate != null ? normalizeSpeechRate(partial.rate) : current.rate
+    };
+    safeSetStorage(STORAGE_KEYS.voicePrefs, JSON.stringify(next));
+    return next;
+  }
+
+  function isTurkishVoice(voice) {
+    if (!voice || typeof voice.lang !== 'string') return false;
+    const lang = voice.lang.trim().toLowerCase().replace('_', '-');
+    return lang === 'tr' || lang.startsWith('tr-');
+  }
+
+  function scoreTurkishVoice(voice) {
+    if (!isTurkishVoice(voice)) return -9999;
+    const name = String(voice.name || '').trim();
+    const uri = String(voice.voiceURI || '').trim();
+    const label = `${name} ${uri}`.toLowerCase();
+    const lang = String(voice.lang || '').trim().toLowerCase().replace('_', '-');
+
+    let score = lang === 'tr-tr' ? 10 : 5;
+    let hasHighPriority = false;
+
+    const highKeywords = [
+      ['natural', 45],
+      ['neural', 45],
+      ['online', 35],
+      ['premium', 35],
+      ['enhanced', 35],
+      ['gelişmiş', 35],
+      ['gelismis', 35],
+      ['siri', 30],
+      ['google türkçe', 30],
+      ['google turkce', 30],
+      ['emel', 25],
+      ['yelda', 25]
+    ];
+
+    for (let i = 0; i < highKeywords.length; i++) {
+      const [kw, pts] = highKeywords[i];
+      if (label.includes(kw)) {
+        score += pts;
+        hasHighPriority = true;
+      }
+    }
+
+    if (!hasHighPriority && label.includes('google')) {
+      score += 20;
+      hasHighPriority = true;
+    }
+
+    if (label.includes('compact')) score -= 60;
+    if (label.includes('espeak')) score -= 80;
+    if (label.includes('robotic')) score -= 80;
+
+    if (!name) {
+      score -= 40;
+    } else if (!hasHighPriority && voice.localService === true) {
+      score -= 5;
+    }
+
+    if (voice.localService === false && !label.includes('compact') && !label.includes('espeak')) {
+      score += 5;
+    }
+    if (voice.default === true) score += 2;
+
+    return score;
+  }
+
+  function rankTurkishVoices(voicesInput) {
+    let voices = Array.isArray(voicesInput) ? voicesInput : null;
+    if (!voices) {
+      if (!('speechSynthesis' in window) || typeof window.speechSynthesis.getVoices !== 'function') {
+        return [];
+      }
+      voices = window.speechSynthesis.getVoices() || [];
+    }
+    return voices
+      .filter(isTurkishVoice)
+      .map((voice, idx) => ({ voice, score: scoreTurkishVoice(voice), idx }))
+      .sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        const nameA = String((a.voice && a.voice.name) || '');
+        const nameB = String((b.voice && b.voice.name) || '');
+        const cmp = nameA.localeCompare(nameB, 'tr');
+        return cmp !== 0 ? cmp : a.idx - b.idx;
+      })
+      .map((entry) => entry.voice);
+  }
+
+  function getTurkishVoices(voicesInput) {
+    return rankTurkishVoices(voicesInput);
+  }
+
+  function hasHighQualityTurkishVoice(voicesInput) {
+    const ranked = rankTurkishVoices(voicesInput);
+    return ranked.some((v) => scoreTurkishVoice(v) >= 25);
+  }
+
+  function pickBestTurkishVoice(voicesInput) {
+    const ranked = rankTurkishVoices(voicesInput);
+    if (ranked.length === 0) {
       cachedTurkishVoice = null;
       return null;
     }
-    const voices = window.speechSynthesis.getVoices() || [];
-    const exact = voices.find((v) => {
-      if (!v || typeof v.lang !== 'string') return false;
-      const l = v.lang.toLowerCase();
-      return l === 'tr-tr' || l === 'tr_tr';
-    });
-    const fallback = voices.find((v) => v && typeof v.lang === 'string' && v.lang.toLowerCase().startsWith('tr'));
-    cachedTurkishVoice = exact || fallback || null;
-    return cachedTurkishVoice;
+    const prefs = getVoicePrefs();
+    let chosen = null;
+    if (prefs.voiceName) {
+      chosen = ranked.find((v) => String((v && v.name) || '').trim() === prefs.voiceName) || null;
+    }
+    if (!chosen) {
+      chosen = ranked[0];
+    }
+    cachedTurkishVoice = chosen;
+    return chosen;
+  }
+
+  function handleVoicesChanged() {
+    pickBestTurkishVoice();
+    if (typeof onVoicesUpdateCb === 'function') {
+      try { onVoicesUpdateCb(); } catch (e) {}
+    }
   }
 
   function setupVoicesListener() {
     if (!('speechSynthesis' in window)) return;
-    pickTurkishVoice();
+    pickBestTurkishVoice();
     try {
       if (typeof window.speechSynthesis.addEventListener === 'function') {
-        window.speechSynthesis.addEventListener('voiceschanged', pickTurkishVoice);
+        window.speechSynthesis.addEventListener('voiceschanged', handleVoicesChanged);
       } else if ('onvoiceschanged' in window.speechSynthesis) {
-        window.speechSynthesis.onvoiceschanged = pickTurkishVoice;
+        window.speechSynthesis.onvoiceschanged = handleVoicesChanged;
       }
     } catch (e) {}
   }
@@ -767,20 +897,73 @@
     };
   }
 
-  function stripMarkdownForSpeech(text) {
-    return String(text || '')
+  function prepareTextForSpeech(text) {
+    let s = String(text || '');
+    if (!s.trim()) return '';
+
+    s = s
+      .replace(/\r\n?/g, '\n')
+      // Remove "Anladığım soru:" prefix (with or without microphone emoji)
+      .replace(/^\s*(?:🎙️?\s*)?Anladığım soru\s*:\s*/i, '')
+      // Remove fenced code blocks and inline code backticks
       .replace(/```[\s\S]*?```/g, ' ')
       .replace(/`([^`]*)`/g, '$1')
+      // Remove URLs
+      .replace(/https?:\/\/[^\s)]+/gi, ' ')
+      .replace(/\bwww\.[^\s)]+/gi, ' ')
+      // Convert markdown links/images to label text
       .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
       .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      // Remove markdown headings, blockquotes, list bullets, arrows, emphasis
       .replace(/^\s{0,3}#{1,6}\s+/gm, '')
       .replace(/^\s*>\s?/gm, '')
       .replace(/^\s*[-*+•]\s+/gm, '')
+      .replace(/[•→]/g, ' ')
       .replace(/\*\*|__|~~/g, '')
-      .replace(/[*_]/g, '')
-      .replace(/\|/g, ', ')
+      .replace(/[*_#]/g, '')
+      .replace(/\|/g, ', ');
+
+    // Remove emojis and variation selectors / ZWJ
+    try {
+      s = s.replace(/[\p{Emoji_Presentation}\p{Extended_Pictographic}]/gu, ' ');
+    } catch (e) {
+      s = s.replace(/[\uD83C-\uDBFF][\uDC00-\uDFFF]/g, ' ');
+    }
+    s = s.replace(/[\uFE0E\uFE0F\u200D]/g, '');
+
+    // Expand common Turkish abbreviations and option labels
+    s = s
+      .replace(/(^|[\s(\["'])([A-E])\)\s*/g, '$1$2 şıkkı, ')
+      .replace(/(^|[\s(\["',;:])vb\./gi, '$1ve benzeri')
+      .replace(/(^|[\s(\["',;:])[öo]rn\./gi, '$1örneğin')
+      .replace(/(^|[\s(\["',;:])dk\./gi, '$1dakika')
+      .replace(/(^|[\s(\["',;:])sn\./gi, '$1saniye')
+      .replace(/(^|[\s(\["',;:])vs\./gi, '$1vesaire')
+      .replace(/(^|[\s(\["',;:])bkz\./gi, '$1bakınız');
+
+    // Convert newlines into natural pauses without choppy mid-sentence breaks
+    s = s
+      .replace(/\n{2,}/g, (match, offset, full) => {
+        const prev = full.slice(0, offset).trimEnd();
+        const lastChar = prev.slice(-1);
+        return /[.!?…,:;]/.test(lastChar) ? ' ' : '. ';
+      })
+      .replace(/\n/g, (match, offset, full) => {
+        const prev = full.slice(0, offset).trimEnd();
+        const lastChar = prev.slice(-1);
+        return /[.!?…,:;]/.test(lastChar) ? ' ' : ', ';
+      });
+
+    return s
+      .replace(/\s+([.,!?;:])/g, '$1')
+      .replace(/,\s*,+/g, ',')
+      .replace(/\.\s*\.+/g, '.')
       .replace(/\s+/g, ' ')
       .trim();
+  }
+
+  function stripMarkdownForSpeech(text) {
+    return prepareTextForSpeech(text);
   }
 
   function unlockSpeech() {
@@ -867,10 +1050,10 @@
     return out;
   }
 
-  function splitTextForSpeech(text, maxLen = 160) {
-    const cleaned = stripMarkdownForSpeech(text);
+  function splitTextForSpeech(text, maxLen = DEFAULT_SPEECH_MAX_LEN) {
+    const cleaned = prepareTextForSpeech(text);
     if (!cleaned) return [];
-    const limit = Number(maxLen) > 20 ? Math.floor(Number(maxLen)) : 160;
+    const limit = Number(maxLen) > 20 ? Math.floor(Number(maxLen)) : DEFAULT_SPEECH_MAX_LEN;
     if (cleaned.length <= limit) return [cleaned];
 
     const sentences = cleaned.match(/[^.!?…]+(?:[.!?…]+|$)/g) || [cleaned];
@@ -917,12 +1100,12 @@
     }
   }
 
-  function speak(text, { rate = 1.0, onEnd, onStart } = {}) {
+  function speak(text, { rate, pitch, onEnd, onStart } = {}) {
     if (!('speechSynthesis' in window) || typeof window.SpeechSynthesisUtterance !== 'function') {
       if (typeof onEnd === 'function') onEnd();
       return false;
     }
-    const chunks = splitTextForSpeech(text, 160);
+    const chunks = splitTextForSpeech(text, DEFAULT_SPEECH_MAX_LEN);
     if (chunks.length === 0) {
       if (typeof onEnd === 'function') onEnd();
       return false;
@@ -930,7 +1113,9 @@
 
     stopSpeaking();
     const mySession = ++speakSessionId;
-    const effectiveRate = Number(rate) > 0 ? Number(rate) : 1.0;
+    const prefs = getVoicePrefs();
+    const effectiveRate = Number(rate) > 0 ? normalizeSpeechRate(rate) : prefs.rate;
+    const effectivePitch = Number(pitch) > 0 ? Number(pitch) : DEFAULT_SPEECH_PITCH;
 
     setSpeakingActive(true);
     if (typeof onStart === 'function') {
@@ -948,9 +1133,10 @@
 
       try {
         const utter = new window.SpeechSynthesisUtterance(chunks[index]);
-        const trVoice = cachedTurkishVoice || pickTurkishVoice();
-        utter.lang = 'tr-TR';
+        const trVoice = pickBestTurkishVoice() || cachedTurkishVoice;
+        utter.lang = (trVoice && trVoice.lang) ? trVoice.lang : 'tr-TR';
         utter.rate = effectiveRate;
+        utter.pitch = effectivePitch;
         if (trVoice) utter.voice = trVoice;
 
         activeUtterances.push(utter);
@@ -1007,11 +1193,18 @@
     pickSupportedAudioMimeType,
     startAudioRecording,
     unlockSpeech,
+    prepareTextForSpeech,
     splitTextForSpeech,
     speak,
     stopSpeaking,
     isSpeaking,
     stripMarkdownForSpeech,
+    getTurkishVoices,
+    rankTurkishVoices,
+    pickBestTurkishVoice,
+    hasHighQualityTurkishVoice,
+    getVoicePrefs,
+    setVoicePrefs,
     getAutoRead,
     setAutoRead
   };
@@ -1394,6 +1587,26 @@
             </button>
           </div>
 
+          <!-- Voice & Speed Toolbar -->
+          <div class="rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-800/40">
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="v17VoiceSelect" aria-label="Türkçe Ses Seçimi" class="min-h-[44px] min-w-0 flex-1 basis-[180px] max-w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-[14px] font-semibold text-slate-800 focus:border-violet-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+                <option value="">Varsayılan Türkçe Ses</option>
+              </select>
+              <div class="inline-flex items-center rounded-xl border border-slate-200 bg-white p-0.5 dark:border-slate-700 dark:bg-slate-900" role="group" aria-label="Okuma Hızı">
+                <button type="button" data-v17-rate="0.9" class="v17-rate-btn min-h-[44px] rounded-lg px-3 text-[14px] font-bold transition">0.9x</button>
+                <button type="button" data-v17-rate="1.0" class="v17-rate-btn min-h-[44px] rounded-lg px-3 text-[14px] font-bold transition">1.0x</button>
+                <button type="button" data-v17-rate="1.15" class="v17-rate-btn min-h-[44px] rounded-lg px-3 text-[14px] font-bold transition">1.15x</button>
+              </div>
+              <button id="v17TestVoiceBtn" type="button" class="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-violet-200 bg-violet-50 px-3.5 py-2 text-[14px] font-bold text-violet-800 transition hover:bg-violet-100 dark:border-violet-800 dark:bg-violet-950/50 dark:text-violet-200">
+                🔊 Sesi Dene
+              </button>
+            </div>
+            <p id="v17VoiceQualityHint" class="hidden mt-2 text-[12px] leading-snug text-slate-500 dark:text-slate-400">
+              Daha akıcı ses için iPhone'da Ayarlar → Erişilebilirlik → Sesli İçerik → Sesler → Türkçe → Yelda (Gelişmiş) indirebilirsin.
+            </p>
+          </div>
+
           <!-- Answer Area -->
           <div id="v17TutorAnswerWrap" class="hidden space-y-3 rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-4 sm:p-5 dark:border-emerald-900/50 dark:bg-emerald-950/25">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1428,11 +1641,56 @@
     `;
 
     tutorState.domRendered = true;
+    onVoicesUpdateCb = updateVoiceControlsUI;
     bindTutorEvents();
     updateAutoReadButtonUI();
+    updateVoiceControlsUI();
     updateMicButtonUI();
     updateAnswerSpeakButtonUI();
     updateTutorContextUI();
+  }
+
+  function updateVoiceControlsUI() {
+    const selectEl = document.getElementById('v17VoiceSelect');
+    const hintEl = document.getElementById('v17VoiceQualityHint');
+    const prefs = window.YksVoice.getVoicePrefs();
+    const voices = window.YksVoice.getTurkishVoices();
+    const bestVoice = window.YksVoice.pickBestTurkishVoice();
+
+    if (selectEl) {
+      if (voices.length === 0) {
+        selectEl.innerHTML = '<option value="">Varsayılan Türkçe Ses</option>';
+      } else {
+        selectEl.innerHTML = voices
+          .map((v) => {
+            const name = String(v.name || 'Türkçe Ses');
+            const lang = String(v.lang || 'tr-TR');
+            return `<option value="${escapeHtml(name)}">${escapeHtml(name)} (${escapeHtml(lang)})</option>`;
+          })
+          .join('');
+        const targetName = (prefs.voiceName && voices.some((v) => v.name === prefs.voiceName))
+          ? prefs.voiceName
+          : (bestVoice && bestVoice.name ? bestVoice.name : voices[0].name);
+        if (targetName) selectEl.value = targetName;
+      }
+    }
+
+    const activeRate = Number(prefs.rate) || DEFAULT_SPEECH_RATE;
+    document.querySelectorAll('.v17-rate-btn').forEach((btn) => {
+      const btnRate = Number(btn.getAttribute('data-v17-rate'));
+      const isSelected = Math.abs(activeRate - btnRate) < 0.04;
+      btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+      if (isSelected) {
+        btn.className = 'v17-rate-btn min-h-[44px] rounded-lg px-3 text-[14px] font-bold transition bg-violet-600 text-white shadow-sm';
+      } else {
+        btn.className = 'v17-rate-btn min-h-[44px] rounded-lg px-3 text-[14px] font-bold transition text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800';
+      }
+    });
+
+    if (hintEl) {
+      const hasQuality = window.YksVoice.hasHighQualityTurkishVoice();
+      hintEl.classList.toggle('hidden', hasQuality);
+    }
   }
 
   function showTutorAnswer(text, modelUsed, userPrompt) {
@@ -1553,6 +1811,8 @@
     const speakAnswerBtn = document.getElementById('v17SpeakAnswerBtn');
     const autoReadBtn = document.getElementById('v17AutoReadToggle');
     const stopBtn = document.getElementById('v17StopBtn');
+    const voiceSelect = document.getElementById('v17VoiceSelect');
+    const testVoiceBtn = document.getElementById('v17TestVoiceBtn');
     const pinBtn = document.getElementById('v17ShortcutPin');
     const deletePinBtn = document.getElementById('v17DeletePinnedBtn');
 
@@ -1711,6 +1971,30 @@
         if (next) window.YksVoice.unlockSpeech();
         updateAutoReadButtonUI();
         notify(next ? 'Otomatik sesli okuma açıldı.' : 'Otomatik sesli okuma kapatıldı.', 'info');
+      });
+    }
+
+    if (voiceSelect) {
+      voiceSelect.addEventListener('change', () => {
+        window.YksVoice.setVoicePrefs({ voiceName: voiceSelect.value || '' });
+        window.YksVoice.pickBestTurkishVoice();
+      });
+    }
+
+    document.querySelectorAll('.v17-rate-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextRate = Number(btn.getAttribute('data-v17-rate'));
+        if (Number.isFinite(nextRate) && nextRate > 0) {
+          window.YksVoice.setVoicePrefs({ rate: nextRate });
+          updateVoiceControlsUI();
+        }
+      });
+    });
+
+    if (testVoiceBtn) {
+      testVoiceBtn.addEventListener('click', () => {
+        window.YksVoice.unlockSpeech();
+        window.YksVoice.speak('Merhaba! Ben YKS Eşit Ağırlık hocan. Sorularını ve çözümlerini bu sesle akıcı şekilde okuyacağım.');
       });
     }
 

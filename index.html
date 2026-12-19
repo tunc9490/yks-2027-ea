@@ -380,9 +380,14 @@
               </div>
               <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">ÖSYM çıkmış soru PDF'lerini yalnızca kendi tarayıcına (localStorage) aktar, yıl/ders/konu seçip çöz.</p>
             </div>
-            <button id="pastPdfToggleBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3.5 py-2 text-xs font-bold text-amber-800 shadow-sm hover:bg-amber-50 transition dark:border-amber-700 dark:bg-slate-900 dark:text-amber-300 dark:hover:bg-amber-950/40">
-              <span>📄 PDF'ten Çıkmış Soru Yükle</span>
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="pastPdfToggleBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3.5 py-2 text-xs font-bold text-amber-800 shadow-sm hover:bg-amber-50 transition dark:border-amber-700 dark:bg-slate-900 dark:text-amber-300 dark:hover:bg-amber-950/40">
+                <span>📄 PDF'ten Çıkmış Soru Yükle</span>
+              </button>
+              <button id="clearAllPoolHomeBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 transition dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70">
+                <span>🗑️ Tüm Soru Havuzunu Boşalt</span>
+              </button>
+            </div>
           </div>
 
           <div class="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
@@ -533,6 +538,11 @@
               <option value="zor">Zor</option>
             </select>
           </div>
+        </div>
+
+        <!-- Empty Pool Banner (shown when pool has 0 questions) -->
+        <div id="emptyPoolBanner" class="hidden rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+          Havuzda soru yok — PDF'ten çıkmış soru yükle veya AI ile soru üret.
         </div>
 
         <!-- 5 Subject Cards Grid -->
@@ -1029,6 +1039,9 @@
               <i data-lucide="database-backup" class="h-4 w-4"></i>
               Varsayılan Sorulara Dön
             </button>
+            <button id="clearAllPoolSettingsBtn" type="button" class="flex items-center justify-center gap-2 rounded-xl border border-rose-300 bg-rose-600 px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-rose-700 transition">
+              <span>🗑️ Tüm Soru Havuzunu Boşalt</span>
+            </button>
           </div>
         </div>
 
@@ -1276,6 +1289,7 @@
       schedule: 'yks_ea_schedule_v1',
       history: 'yks_ea_history_v1',
       seedVersion: 'yks_ea_seed_version_v1',
+      seedCleared: 'yks_ea_seed_cleared_v1',
       customCards: 'yks_ea_custom_cards_v1',
       dailyLog: 'yks_ea_daily_log_v1',
       pomo: 'yks_ea_pomo_v1',
@@ -2574,24 +2588,34 @@
       return svgToSafeDataUrl(svg);
     }
 
+    function resolveInitialQuestions(savedQuestions, seedClearedFlag, savedSeedVersion, defaultQuestions) {
+      if (seedClearedFlag === '1') {
+        return Array.isArray(savedQuestions) ? savedQuestions : [];
+      }
+      if (!Array.isArray(savedQuestions) || savedQuestions.length === 0) {
+        return JSON.parse(JSON.stringify(defaultQuestions || []));
+      }
+      const next = savedQuestions.slice();
+      if (Number(savedSeedVersion || 1) < CURRENT_SEED_VERSION) {
+        const fixedIds = new Set(['edb_div_003', 'tar1_ayt_002', 'dil_tyt_003']);
+        (defaultQuestions || []).forEach(dq => {
+          const idx = next.findIndex(x => x.id === dq.id);
+          if (idx === -1) next.push(JSON.parse(JSON.stringify(dq)));
+          else if (fixedIds.has(dq.id)) next[idx] = JSON.parse(JSON.stringify(dq));
+        });
+      }
+      return next;
+    }
+
     // App State
-    let questions = loadJSON(STORAGE_KEYS.questions, null);
-    if (!Array.isArray(questions) || questions.length === 0) {
-      questions = JSON.parse(JSON.stringify(DEFAULT_QUESTIONS));
+    const _rawSavedQuestions = loadJSON(STORAGE_KEYS.questions, null);
+    let _seedClearedFlag = '';
+    try { _seedClearedFlag = localStorage.getItem(STORAGE_KEYS.seedCleared) || ''; } catch (e) {}
+    const _savedSeedVersion = Number(loadJSON(STORAGE_KEYS.seedVersion, 1));
+    let questions = resolveInitialQuestions(_rawSavedQuestions, _seedClearedFlag, _savedSeedVersion, DEFAULT_QUESTIONS);
+    if (_seedClearedFlag !== '1' && (!Array.isArray(_rawSavedQuestions) || _rawSavedQuestions.length === 0 || _savedSeedVersion < CURRENT_SEED_VERSION)) {
       saveJSON(STORAGE_KEYS.questions, questions);
       saveJSON(STORAGE_KEYS.seedVersion, CURRENT_SEED_VERSION);
-    } else {
-      const savedSeed = Number(loadJSON(STORAGE_KEYS.seedVersion, 1));
-      if (savedSeed < CURRENT_SEED_VERSION) {
-        const fixedIds = new Set(['edb_div_003', 'tar1_ayt_002', 'dil_tyt_003']);
-        DEFAULT_QUESTIONS.forEach(dq => {
-          const idx = questions.findIndex(x => x.id === dq.id);
-          if (idx === -1) questions.push(JSON.parse(JSON.stringify(dq)));
-          else if (fixedIds.has(dq.id)) questions[idx] = JSON.parse(JSON.stringify(dq));
-        });
-        saveJSON(STORAGE_KEYS.questions, questions);
-        saveJSON(STORAGE_KEYS.seedVersion, CURRENT_SEED_VERSION);
-      }
     }
     // stats: { totalAnswered, totalCorrect, totalWrong, bySubject: { [ders]: { answered, correct, wrong } } }
     let stats = loadJSON(STORAGE_KEYS.stats, { totalAnswered: 0, totalCorrect: 0, totalWrong: 0, bySubject: {} });
@@ -2830,6 +2854,8 @@
       if (bBadge) bBadge.textContent = `Rekor: ${blitzBest}`;
 
       const diff = document.getElementById('difficultyFilter').value;
+      const emptyBanner = document.getElementById('emptyPoolBanner');
+      if (emptyBanner) emptyBanner.classList.toggle('hidden', questions.length > 0);
       const grid = document.getElementById('subjectCardsGrid');
       grid.innerHTML = SECTIONS.map(sec => {
         const allForSec = questions.filter(q => q.ders === sec.id);
@@ -3027,6 +3053,10 @@
 
     // --- QUIZ ENGINE ---
     function startQuiz({ mode, title, items, durationMin = 0, delayedFeedback = false }) {
+      if (!Array.isArray(items) || items.length === 0) {
+        showToast("Havuzda soru yok — PDF'ten çıkmış soru yükle veya AI ile soru üret.", 'info');
+        return;
+      }
       if (quiz.timerId) { clearInterval(quiz.timerId); quiz.timerId = null; }
       quiz = {
         active: true,
@@ -5202,6 +5232,163 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
       });
     }
 
+    const VALID_VISUAL_TYPES = new Set(['harita', 'grafik', 'tablo', 'sema']);
+
+    function normalizeVisualType(val) {
+      if (typeof val !== 'string') return null;
+      const u = normalizeTrUpper(val).toLowerCase();
+      return VALID_VISUAL_TYPES.has(u) ? u : null;
+    }
+
+    function extractNormalizedTextLines(contentItems, pageWidth, pageHeight) {
+      const w = Number(pageWidth) || 0;
+      const h = Number(pageHeight) || 0;
+      if (!w || !h || !Array.isArray(contentItems)) return [];
+      const rows = [];
+      for (const item of contentItems) {
+        const str = String(item?.str || '').trim();
+        if (!str) continue;
+        const tx = Number(item.transform?.[4] ?? 0);
+        const ty = Number(item.transform?.[5] ?? 0);
+        const itemW = Math.max(0, Number(item.width) || 0);
+        // Convert PDF bottom-left origin to top-left 0..1000 normalized coordinates
+        const yNorm = Math.max(0, Math.min(1000, ((h - ty) / h) * 1000));
+        const xMin = Math.max(0, Math.min(1000, (tx / w) * 1000));
+        const xMax = Math.max(xMin, Math.min(1000, ((tx + itemW) / w) * 1000));
+        let row = rows.find(r => Math.abs(r.yNorm - yNorm) <= 10);
+        if (!row) {
+          row = { yNorm, xMin, xMax, items: [] };
+          rows.push(row);
+        } else {
+          row.xMin = Math.min(row.xMin, xMin);
+          row.xMax = Math.max(row.xMax, xMax);
+        }
+        row.items.push({ x: xMin, str });
+      }
+      rows.sort((a, b) => a.yNorm - b.yNorm);
+      return rows.map(r => {
+        r.items.sort((a, b) => a.x - b.x);
+        return {
+          yNorm: Math.round(r.yNorm),
+          xMin: Math.round(r.xMin),
+          xMax: Math.round(r.xMax),
+          text: r.items.map(i => i.str).join(' ').replace(/\s+/g, ' ').trim()
+        };
+      }).filter(r => r.text.length > 0);
+    }
+
+    const REJECT_STEM_PATTERNS = [
+      /ASAGIDAKILERDEN\s+HANGISI/,
+      /ASAGIDAKILERIN\s+HANGISI/,
+      /HANGISINE\s+ULASILABILIR/,
+      /HANGISI\s+SOYLENEMEZ/,
+      /HANGISI\s+YANLISTIR/,
+      /HANGISI\s+DOGRUDUR/
+    ];
+
+    function countOptionLabelsInText(text) {
+      const m = String(text || '').match(/(?:^|\s)[A-E]\s*\)/g);
+      return m ? m.length : 0;
+    }
+
+    function isStemLineText(normText) {
+      return REJECT_STEM_PATTERNS.some(rx => rx.test(normText));
+    }
+
+    function stripShortVisualLabels(rawText) {
+      return String(rawText || '')
+        .replace(/\b(I|II|III|IV|V|VI|VII|VIII|IX|X)\b/g, '')
+        .replace(/\b\d+(?:[.,]\d+)?\s*(?:°C|°|mm|cm|m|km|%|bin|milyon)?\b/gi, '')
+        .replace(/\b(Oca|Şub|Mar|Nis|May|Haz|Tem|Ağu|Eyl|Eki|Kas|Ara|Aylar|Yağış|Sıcaklık|Erkek|Kadın|Yaş|K|G|D|B)\b/gi, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function shouldRejectTextHeavyVisualBbox(bbox, visualType, textLinesMeta) {
+      const clean = normalizeVisualBbox(bbox);
+      if (!clean) return { reject: true, reason: 'invalid_bbox', bbox: null };
+      if (!Array.isArray(textLinesMeta) || textLinesMeta.length === 0) {
+        return { reject: false, reason: null, bbox: clean };
+      }
+
+      let [ymin, xmin, ymax, xmax] = clean;
+      const getIntersecting = (y0, x0, y1, x1) =>
+        textLinesMeta.filter(ln => ln.yNorm >= y0 && ln.yNorm <= y1 && ln.xMax >= x0 && ln.xMin <= x1);
+
+      let lines = getIntersecting(ymin, xmin, ymax, xmax);
+
+      // Immediately reject if the raw box captures a full question with >= 2 option labels inside its body
+      const rawJoined = lines.map(l => l.text).join(' ');
+      if (countOptionLabelsInText(rawJoined) >= 2) {
+        return { reject: true, reason: 'option_labels', bbox: null };
+      }
+
+      // Trim only slight edge overlaps (bottom edge <= 22% and top edge <= 25%)
+      const boxH = ymax - ymin;
+      const bottomEdgeStart = ymax - boxH * 0.22;
+      for (const ln of lines) {
+        const u = normalizeTrUpper(ln.text);
+        if (ln.yNorm >= bottomEdgeStart && (countOptionLabelsInText(ln.text) >= 1 || isStemLineText(u))) {
+          ymax = Math.min(ymax, Math.max(ymin, ln.yNorm - 8));
+          break;
+        }
+      }
+
+      const topEdgeEnd = ymin + (ymax - ymin) * 0.25;
+      const topLines = getIntersecting(ymin, xmin, topEdgeEnd, xmax);
+      for (const ln of topLines) {
+        const u = normalizeTrUpper(ln.text);
+        const isIntro = /^\d{1,2}\s*[.)]\s+\S{2,}/.test(ln.text) || /ASAGIDAKI\s+(HARITADA|GRAFIKTE|SEKILDE|TABLODA)/.test(u) || isStemLineText(u);
+        if (isIntro && ln.text.length >= 25) {
+          ymin = Math.max(ymin, ln.yNorm + 8);
+        }
+      }
+
+      if (ymax - ymin < 60 || xmax - xmin < 40) {
+        return { reject: true, reason: 'too_small_after_trim', bbox: null };
+      }
+
+      lines = getIntersecting(ymin, xmin, ymax, xmax);
+      const joinedRaw = lines.map(l => l.text).join(' ');
+      const joinedNorm = normalizeTrUpper(joinedRaw);
+
+      if (countOptionLabelsInText(joinedRaw) >= 2) {
+        return { reject: true, reason: 'option_labels', bbox: null };
+      }
+      if (isStemLineText(joinedNorm)) {
+        return { reject: true, reason: 'question_stem', bbox: null };
+      }
+      if (visualType !== 'tablo') {
+        const prose = stripShortVisualLabels(joinedRaw);
+        if (prose.length > 240) {
+          return { reject: true, reason: 'long_prose', bbox: null };
+        }
+      }
+      return { reject: false, reason: null, bbox: [Math.round(ymin), Math.round(xmin), Math.round(ymax), Math.round(xmax)] };
+    }
+
+    function clearAllQuestionsPool() {
+      openConfirm(
+        'Tüm Soru Havuzunu Boşalt',
+        'Varsayılan, AI ve çıkmış tüm sorular ile IndexedDB soru görselleri silinecek. Gemini API anahtarın, model seçimin, dershane denemelerin, çalışma serin ve tema ayarların korunur. Onaylıyor musun?',
+        async () => {
+          questions = [];
+          saveJSON(STORAGE_KEYS.questions, []);
+          try { localStorage.setItem(STORAGE_KEYS.seedCleared, '1'); } catch (e) {}
+          await clearAllQuestionImages();
+          pastPdfPreviewItems = [];
+          pendingPdfJob = null;
+          updatePastPdfResumeUI();
+          const wrap = document.getElementById('pastPdfPreviewWrap');
+          if (wrap) wrap.classList.add('hidden');
+          renderSettings();
+          renderHome();
+          if (currentView === 'analytics') renderAnalytics();
+          showToast("Tüm soru havuzu ve görseller temizlendi. PDF'ten çıkmış soru yükleyebilir veya AI ile soru üretebilirsin.", 'success');
+        }
+      );
+    }
+
     function normalizeVisualBbox(bbox) {
       if (!Array.isArray(bbox) || bbox.length !== 4) return null;
       const nums = bbox.map(v => Number(v));
@@ -5315,16 +5502,20 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
             job.totalSkippedVisual = (job.totalSkippedVisual || 0) + skippedVisualCount;
             const enriched = chunkQs.map((q, qIdx) => {
               const outQ = { ...q, id: `cikmis_${Date.now()}_${i}_${qIdx}` };
-              if (outQ._visualPage && outQ._visualBbox) {
-                const targetCanvas = canvasByPage.get(Number(outQ._visualPage)) || (chunk.pages.length === 1 ? canvasByPage.get(chunk.pages[0].pageNum) : null);
-                if (targetCanvas) {
-                  const croppedUrl = cropCanvasByVisualBbox(targetCanvas, outQ._visualBbox, 720);
+              if (outQ._visualType && outQ._visualPage && outQ._visualBbox) {
+                const targetPageObj = chunk.pages.find(p => p.pageNum === Number(outQ._visualPage)) || (chunk.pages.length === 1 ? chunk.pages[0] : null);
+                const pageNum = targetPageObj?.pageNum || Number(outQ._visualPage);
+                const targetCanvas = canvasByPage.get(pageNum);
+                const guard = shouldRejectTextHeavyVisualBbox(outQ._visualBbox, outQ._visualType, targetPageObj?.textLinesMeta);
+                if (!guard.reject && guard.bbox && targetCanvas) {
+                  const croppedUrl = cropCanvasByVisualBbox(targetCanvas, guard.bbox, 720);
                   if (croppedUrl) {
                     outQ.has_gorsel = true;
                     outQ._tempImageDataUrl = croppedUrl;
                   }
                 }
               }
+              delete outQ._visualType;
               delete outQ._visualPage;
               delete outQ._visualBbox;
               return outQ;
@@ -5511,7 +5702,11 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
         : '';
       const visualActive = !!(opts.includeVisuals || opts.isScanned);
       const visualRule = visualActive
-        ? `1. Her soruyu yalnızca şu 5 dersten birine ata: "AYT Edebiyat", "AYT Tarih-1", "AYT Coğrafya-1", "TYT Dil Bilgisi", "TYT Sosyal". (Sayısal/Matematik/Fen sorularını atla. Harita, grafik, tablo veya şekil içeren EA sorularını ATLAMA — ekli sayfa görsellerine bakarak eksiksiz çıkar ve yalnızca görsel alanının koordinatlarını "visual_page" (sayfa numarası) ile "visual_bbox": [ymin, xmin, ymax, xmax] (0–1000 normalize koordinat) olarak döndür. Görselsiz sorularda "visual_page": null, "visual_bbox": null ver.)`
+        ? `1. Her soruyu yalnızca şu 5 dersten birine ata: "AYT Edebiyat", "AYT Tarih-1", "AYT Coğrafya-1", "TYT Dil Bilgisi", "TYT Sosyal". (Sayısal/Matematik/Fen sorularını atla. Harita, grafik, tablo veya şekil içeren EA sorularını ekli sayfa görsellerine bakarak eksiksiz çıkar.)
+- SIKI GÖRSEL KURALI ("visual_type" + "visual_bbox"):
+  * "visual_type" yalnızca "harita", "grafik", "tablo", "sema" veya null olabilir.
+  * Düz metin, paragraf, öncüllü (I, II, III) veya sadece yazılı sorularda KESİNLİKLE "visual_type": null, "visual_page": null, "visual_bbox": null döndür — soru metnini ASLA görsel sanıp kutulama!
+  * Görsel içeren sorularda "visual_bbox": [ymin, xmin, ymax, xmax] (0–1000 normalize) **yalnızca** harita, grafik, tablo veya şeklin kendi sınırlarını sıkıca sarmalıdır; soru numarasını, soru metnini ("Aşağıdaki haritada..."), soru kökünü ("Buna göre...") ve **A) B) C) D) E) şıklarını ASLA içine almamalıdır**.`
         : `1. Her soruyu yalnızca şu 5 dersten birine ata: "AYT Edebiyat", "AYT Tarih-1", "AYT Coğrafya-1", "TYT Dil Bilgisi", "TYT Sosyal". (Eğer sayısal/fen sorusuysa veya harita, grafik, tablo, şekil, görsel gerektirdiği için metinden tek başına çözülemiyorsa o soruyu ATLA ve "skipped_visual_count" sayacını 1 artır.)`;
       return `Sen YKS & MSÜ Eşit Ağırlık çıkmış soru ayrıştırıcısısın. Aşağıdaki "${examLabel}" PDF ${opts.isScanned ? 'görsellerinden' : 'metninden (ve ekli sayfa görsellerinden)'} çoktan seçmeli (A-E) soruları çıkar.${ansNote}
 KURALLAR:
@@ -5531,6 +5726,7 @@ ${visualRule}${paraNote}
       "dogru_cevap": 0,
       "aciklama": "Doğru cevabın kısa açıklaması",
       "konu_ozeti": "Tek cümlelik özet",
+      "visual_type": null,
       "visual_page": null,
       "visual_bbox": null
     }
@@ -5589,8 +5785,10 @@ ${extractedText}`;
           sik_aciklamalari,
           konu_ozeti: typeof q.konu_ozeti === 'string' ? q.konu_ozeti.trim() : aciklama
         };
-        const bbox = normalizeVisualBbox(q.visual_bbox);
-        if (bbox) {
+        const vType = normalizeVisualType(q.visual_type);
+        const bbox = vType ? normalizeVisualBbox(q.visual_bbox) : null;
+        if (vType && bbox) {
+          item._visualType = vType;
           item._visualPage = Number(q.visual_page) || null;
           item._visualBbox = bbox;
         }
@@ -5749,7 +5947,12 @@ ${extractedText}`;
               ${q.has_gorsel ? '<span class="rounded bg-sky-100 px-1.5 py-0.5 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300">📊 Görselli</span>' : ''}
               <span class="ml-auto rounded bg-emerald-100 px-1.5 py-0.5 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">Cevap: ${LETTERS[q.dogru_cevap] || 'A'}</span>
             </div>
-            ${q._tempImageDataUrl ? `<img src="${q._tempImageDataUrl}" data-zoom-preview="${idx}" alt="Önizleme görseli" class="past-preview-thumb mt-2 max-h-28 rounded-lg border border-slate-200 bg-white object-contain hover:border-indigo-400" />` : ''}
+            ${q._tempImageDataUrl ? `
+              <div class="mt-2 flex flex-wrap items-start gap-2">
+                <img src="${q._tempImageDataUrl}" data-zoom-preview="${idx}" alt="Önizleme görseli" class="past-preview-thumb max-h-28 rounded-lg border border-slate-200 bg-white object-contain hover:border-indigo-400" />
+                <button type="button" data-remove-preview-img="${idx}" class="past-remove-img-btn rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-100 transition dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300">🗑️ Görseli Kaldır</button>
+              </div>
+            ` : ''}
             <p class="mt-1 line-clamp-2 text-xs font-medium text-slate-700 dark:text-slate-200">${escapeHtml(q.soru)}</p>
           </div>
         </label>
@@ -5760,6 +5963,24 @@ ${extractedText}`;
           e.preventDefault();
           e.stopPropagation();
           openImageZoom(img.src);
+        });
+      });
+
+      list.querySelectorAll('.past-remove-img-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const idx = Number(btn.dataset.removePreviewImg);
+          const item = pastPdfPreviewItems[idx];
+          if (!item) return;
+          item.has_gorsel = false;
+          delete item._tempImageDataUrl;
+          if (pendingPdfJob && Array.isArray(pendingPdfJob.collected)) {
+            const found = pendingPdfJob.collected.find(x => x.id === item.id);
+            if (found) { found.has_gorsel = false; delete found._tempImageDataUrl; }
+          }
+          renderPastPdfPreview();
+          showToast('Sorunun görseli kaldırıldı (metin korundu).', 'info');
         });
       });
     }
@@ -5823,10 +6044,12 @@ ${extractedText}`;
           for (let p = startRead; p <= endRead; p++) {
             if (pastPdfAbortRequested) break;
             const page = await pdf.getPage(p);
+            const vp1 = page.getViewport({ scale: 1 });
             const content = await page.getTextContent();
             const lines = reconstructPdfLines(content.items);
+            const textLinesMeta = extractNormalizedTextLines(content.items, vp1.width, vp1.height);
             const text = lines.join('\n');
-            readPages.push({ pageNum: p, text, hasVisual: hasVisualCueKeywords(text) });
+            readPages.push({ pageNum: p, text, textLinesMeta, hasVisual: hasVisualCueKeywords(text) });
           }
 
           if (pastPdfAbortRequested) {
@@ -6253,6 +6476,7 @@ ${extractedText}`;
 
       document.getElementById('restoreDefaultsBtn').addEventListener('click', () => {
         openConfirm('Varsayılan Sorulara Dön', `Eklediğin özel JSON soruları ve kayıtlı soru görselleri silinir; ${DEFAULT_QUESTIONS.length} adet yerleşik başlangıç sorusu yüklenir.`, () => {
+          try { localStorage.removeItem(STORAGE_KEYS.seedCleared); } catch (e) {}
           questions = JSON.parse(JSON.stringify(DEFAULT_QUESTIONS));
           saveJSON(STORAGE_KEYS.questions, questions);
           saveJSON(STORAGE_KEYS.seedVersion, CURRENT_SEED_VERSION);
@@ -6261,6 +6485,10 @@ ${extractedText}`;
           renderHome();
           showToast(`Varsayılan ${DEFAULT_QUESTIONS.length} soru geri yüklendi.`, 'success');
         });
+      });
+      ['clearAllPoolHomeBtn', 'clearAllPoolSettingsBtn'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('click', clearAllQuestionsPool);
       });
 
       // PWA Install prompt handler
@@ -6309,7 +6537,10 @@ ${extractedText}`;
 
       // 60s Blitz Mode
       document.getElementById('blitzStartBtn').addEventListener('click', () => {
-        if (questions.length === 0) return;
+        if (questions.length === 0) {
+          showToast("Havuzda soru yok — PDF'ten çıkmış soru yükle veya AI ile soru üret.", 'info');
+          return;
+        }
         startQuiz({ mode: 'blitz', title: '⚡ Yıldırım Turu (60s)', items: shuffle(questions), durationMin: 1 });
       });
 

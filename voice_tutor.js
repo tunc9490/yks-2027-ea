@@ -413,7 +413,261 @@
   // 2. COMMON VOICE ENGINE (window.YksVoice)
   // =========================================================================
 
+  const AUDIO_MIME_CANDIDATES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
   let activeRecognition = null;
+  let cachedTurkishVoice = null;
+  let activeUtterances = [];
+  let speakSessionId = 0;
+  let speakDelayTimer = null;
+  let speakingActive = false;
+  let onSpeakingChangeCb = null;
+
+  function setSpeakingActive(next) {
+    const val = !!next;
+    if (speakingActive === val) return;
+    speakingActive = val;
+    if (typeof onSpeakingChangeCb === 'function') {
+      try { onSpeakingChangeCb(val); } catch (e) {}
+    }
+  }
+
+  function pickTurkishVoice() {
+    if (!('speechSynthesis' in window) || typeof window.speechSynthesis.getVoices !== 'function') {
+      cachedTurkishVoice = null;
+      return null;
+    }
+    const voices = window.speechSynthesis.getVoices() || [];
+    const exact = voices.find((v) => {
+      if (!v || typeof v.lang !== 'string') return false;
+      const l = v.lang.toLowerCase();
+      return l === 'tr-tr' || l === 'tr_tr';
+    });
+    const fallback = voices.find((v) => v && typeof v.lang === 'string' && v.lang.toLowerCase().startsWith('tr'));
+    cachedTurkishVoice = exact || fallback || null;
+    return cachedTurkishVoice;
+  }
+
+  function setupVoicesListener() {
+    if (!('speechSynthesis' in window)) return;
+    pickTurkishVoice();
+    try {
+      if (typeof window.speechSynthesis.addEventListener === 'function') {
+        window.speechSynthesis.addEventListener('voiceschanged', pickTurkishVoice);
+      } else if ('onvoiceschanged' in window.speechSynthesis) {
+        window.speechSynthesis.onvoiceschanged = pickTurkishVoice;
+      }
+    } catch (e) {}
+  }
+
+  setupVoicesListener();
+
+  function pickSupportedAudioMimeType() {
+    if (typeof window.MediaRecorder !== 'function') return '';
+    if (typeof window.MediaRecorder.isTypeSupported !== 'function') return '';
+    for (let i = 0; i < AUDIO_MIME_CANDIDATES.length; i++) {
+      const candidate = AUDIO_MIME_CANDIDATES[i];
+      try {
+        if (window.MediaRecorder.isTypeSupported(candidate)) {
+          return candidate;
+        }
+      } catch (e) {}
+    }
+    return '';
+  }
+
+  function supportsAudioRecording() {
+    return Boolean(
+      typeof navigator !== 'undefined' &&
+      navigator.mediaDevices &&
+      typeof navigator.mediaDevices.getUserMedia === 'function' &&
+      typeof window.MediaRecorder === 'function'
+    );
+  }
+
+  function normalizeAudioMimeType(rawMime) {
+    const clean = String(rawMime || '').split(';')[0].trim().toLowerCase();
+    return clean || 'audio/webm';
+  }
+
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const result = typeof reader.result === 'string' ? reader.result : '';
+        const idx = result.indexOf(',');
+        const payload = idx >= 0 ? result.slice(idx + 1) : '';
+        if (!payload) {
+          reject(new Error('Ses verisi okunamadı.'));
+          return;
+        }
+        resolve(payload);
+      };
+      reader.onerror = () => reject(new Error('Ses verisi dönüştürülemedi.'));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  function startAudioRecording({ onStart, onTick, onComplete, onCancel, onError, fallbackInputEl } = {}) {
+    const focusFallback = () => {
+      if (fallbackInputEl && typeof fallbackInputEl.focus === 'function') {
+        try { fallbackInputEl.focus(); } catch (e) {}
+      }
+    };
+
+    if (!supportsAudioRecording()) {
+      focusFallback();
+      if (typeof onError === 'function') {
+        onError({
+          code: 'unsupported',
+          message: `Bu tarayıcıda ses kaydı desteklenmiyor. ${IPHONE_DICTATION_HINT}`
+        });
+      }
+      return { supported: false, stop() {}, cancel() {} };
+    }
+
+    let recorder = null;
+    let stream = null;
+    let tickTimer = null;
+    let cancelled = false;
+    let stopped = false;
+    let startedAt = 0;
+    const chunks = [];
+
+    const cleanup = () => {
+      if (tickTimer) {
+        clearInterval(tickTimer);
+        tickTimer = null;
+      }
+      if (stream && typeof stream.getTracks === 'function') {
+        stream.getTracks().forEach((track) => {
+          try { track.stop(); } catch (e) {}
+        });
+      }
+      stream = null;
+    };
+
+    const stop = () => {
+      if (stopped) return;
+      stopped = true;
+      if (recorder && recorder.state && recorder.state !== 'inactive') {
+        try { recorder.stop(); } catch (e) { cleanup(); }
+      } else {
+        cleanup();
+      }
+    };
+
+    const cancel = () => {
+      cancelled = true;
+      if (stopped) {
+        cleanup();
+        return;
+      }
+      stopped = true;
+      if (recorder && recorder.state && recorder.state !== 'inactive') {
+        try { recorder.stop(); } catch (e) { cleanup(); }
+      } else {
+        cleanup();
+        if (typeof onCancel === 'function') onCancel();
+      }
+    };
+
+    navigator.mediaDevices.getUserMedia({ audio: true })
+      .then((acquiredStream) => {
+        if (cancelled) {
+          acquiredStream.getTracks().forEach((t) => { try { t.stop(); } catch (e) {} });
+          if (typeof onCancel === 'function') onCancel();
+          return;
+        }
+        stream = acquiredStream;
+        const selectedMime = pickSupportedAudioMimeType();
+        try {
+          recorder = selectedMime
+            ? new window.MediaRecorder(stream, { mimeType: selectedMime })
+            : new window.MediaRecorder(stream);
+        } catch (err) {
+          recorder = new window.MediaRecorder(stream);
+        }
+
+        recorder.ondataavailable = (event) => {
+          if (event && event.data && event.data.size > 0) {
+            chunks.push(event.data);
+          }
+        };
+
+        recorder.onerror = (event) => {
+          cleanup();
+          focusFallback();
+          if (typeof onError === 'function') {
+            onError({
+              code: (event && event.error && event.error.name) || 'recorder_error',
+              message: 'Ses kaydı sırasında hata oluştu. Aşağıya klavye veya dikte ile yazabilirsin.'
+            });
+          }
+        };
+
+        recorder.onstop = () => {
+          const durationSec = startedAt ? Math.max(1, Math.round((Date.now() - startedAt) / 1000)) : 0;
+          const rawMime = (recorder && recorder.mimeType) || selectedMime || 'audio/webm';
+          cleanup();
+          if (cancelled) {
+            if (typeof onCancel === 'function') onCancel();
+            return;
+          }
+          const blob = new Blob(chunks, { type: rawMime });
+          if (!blob.size) {
+            if (typeof onError === 'function') {
+              onError({
+                code: 'empty_audio',
+                message: 'Ses kaydı boş görünüyor. Tekrar dene veya yazarak sor.'
+              });
+            }
+            return;
+          }
+          const mimeType = normalizeAudioMimeType(rawMime || blob.type);
+          blobToBase64(blob)
+            .then((base64Data) => {
+              if (typeof onComplete === 'function') {
+                onComplete({ base64Data, mimeType, durationSec });
+              }
+            })
+            .catch(() => {
+              if (typeof onError === 'function') {
+                onError({
+                  code: 'encode_failed',
+                  message: 'Ses kaydı işlenemedi. Tekrar dene veya yazarak sor.'
+                });
+              }
+            });
+        };
+
+        startedAt = Date.now();
+        recorder.start();
+        if (typeof onStart === 'function') onStart();
+        if (typeof onTick === 'function') {
+          onTick(0);
+          tickTimer = setInterval(() => {
+            const elapsed = Math.floor((Date.now() - startedAt) / 1000);
+            onTick(elapsed);
+          }, 1000);
+        }
+      })
+      .catch((err) => {
+        cleanup();
+        focusFallback();
+        const code = (err && err.name) || 'mic_error';
+        let message = 'Mikrofon başlatılamadı. Aşağıya klavye veya dikte ile yazabilirsin.';
+        if (code === 'NotAllowedError' || code === 'PermissionDeniedError' || code === 'SecurityError') {
+          message = 'Mikrofon izni reddedildi. Tarayıcı adres çubuğundan mikrofon izni ver veya aşağıya klavye/dikte ile yaz.';
+        } else if (code === 'NotFoundError' || code === 'DevicesNotFoundError') {
+          message = 'Mikrofon bulunamadı. Aşağıya klavye veya dikte ile yazabilirsin.';
+        }
+        if (typeof onError === 'function') {
+          onError({ code, message });
+        }
+      });
+
+    return { supported: true, stop, cancel };
+  }
 
   function supportsRecognition() {
     return Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
@@ -529,7 +783,133 @@
       .trim();
   }
 
+  function unlockSpeech() {
+    if (!('speechSynthesis' in window) || typeof window.SpeechSynthesisUtterance !== 'function') {
+      return false;
+    }
+    try {
+      const utter = new window.SpeechSynthesisUtterance(' ');
+      utter.volume = 0;
+      utter.lang = 'tr-TR';
+      utter.rate = 1.0;
+      window.speechSynthesis.speak(utter);
+      if (window.speechSynthesis.paused && typeof window.speechSynthesis.resume === 'function') {
+        window.speechSynthesis.resume();
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function splitLongSegment(segment, maxLen) {
+    const out = [];
+    const text = String(segment || '').trim();
+    if (!text) return out;
+    if (text.length <= maxLen) {
+      out.push(text);
+      return out;
+    }
+
+    const clauseParts = text.match(/[^,;:]+(?:[,;:]+|$)/g) || [text];
+    let current = '';
+
+    const pushWords = (part) => {
+      const words = part.trim().split(/\s+/).filter(Boolean);
+      for (let w = 0; w < words.length; w++) {
+        const word = words[w];
+        if (!current) {
+          if (word.length <= maxLen) {
+            current = word;
+          } else {
+            for (let i = 0; i < word.length; i += maxLen) {
+              out.push(word.slice(i, i + maxLen));
+            }
+          }
+        } else if ((current + ' ' + word).length <= maxLen) {
+          current += ' ' + word;
+        } else {
+          out.push(current);
+          if (word.length <= maxLen) {
+            current = word;
+          } else {
+            current = '';
+            for (let i = 0; i < word.length; i += maxLen) {
+              out.push(word.slice(i, i + maxLen));
+            }
+          }
+        }
+      }
+    };
+
+    for (let i = 0; i < clauseParts.length; i++) {
+      const part = clauseParts[i].trim();
+      if (!part) continue;
+      if (!current) {
+        if (part.length <= maxLen) {
+          current = part;
+        } else {
+          pushWords(part);
+        }
+      } else if ((current + ' ' + part).length <= maxLen) {
+        current += ' ' + part;
+      } else {
+        out.push(current);
+        current = '';
+        if (part.length <= maxLen) {
+          current = part;
+        } else {
+          pushWords(part);
+        }
+      }
+    }
+    if (current) out.push(current);
+    return out;
+  }
+
+  function splitTextForSpeech(text, maxLen = 160) {
+    const cleaned = stripMarkdownForSpeech(text);
+    if (!cleaned) return [];
+    const limit = Number(maxLen) > 20 ? Math.floor(Number(maxLen)) : 160;
+    if (cleaned.length <= limit) return [cleaned];
+
+    const sentences = cleaned.match(/[^.!?…]+(?:[.!?…]+|$)/g) || [cleaned];
+    const chunks = [];
+    let current = '';
+
+    for (let i = 0; i < sentences.length; i++) {
+      const sentence = sentences[i].trim();
+      if (!sentence) continue;
+      if (!current) {
+        if (sentence.length <= limit) {
+          current = sentence;
+        } else {
+          chunks.push(...splitLongSegment(sentence, limit));
+        }
+      } else if ((current + ' ' + sentence).length <= limit) {
+        current += ' ' + sentence;
+      } else {
+        chunks.push(current);
+        current = '';
+        if (sentence.length <= limit) {
+          current = sentence;
+        } else {
+          chunks.push(...splitLongSegment(sentence, limit));
+        }
+      }
+    }
+    if (current) chunks.push(current);
+    return chunks.filter(Boolean);
+  }
+
   function stopSpeaking() {
+    speakSessionId += 1;
+    if (speakDelayTimer) {
+      clearTimeout(speakDelayTimer);
+      speakDelayTimer = null;
+    }
+    activeUtterances = [];
+    setSpeakingActive(false);
     if ('speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
@@ -537,38 +917,81 @@
     }
   }
 
-  function speak(text, { rate = 1.0, onEnd } = {}) {
-    if (!('speechSynthesis' in window)) {
+  function speak(text, { rate = 1.0, onEnd, onStart } = {}) {
+    if (!('speechSynthesis' in window) || typeof window.SpeechSynthesisUtterance !== 'function') {
       if (typeof onEnd === 'function') onEnd();
       return false;
     }
-    const cleaned = stripMarkdownForSpeech(text);
-    if (!cleaned) {
+    const chunks = splitTextForSpeech(text, 160);
+    if (chunks.length === 0) {
       if (typeof onEnd === 'function') onEnd();
       return false;
     }
+
     stopSpeaking();
-    try {
-      const utter = new SpeechSynthesisUtterance(cleaned);
-      utter.lang = 'tr-TR';
-      utter.rate = Number(rate) > 0 ? Number(rate) : 1.0;
-      const voices = typeof window.speechSynthesis.getVoices === 'function'
-        ? window.speechSynthesis.getVoices()
-        : [];
-      const trVoice = voices.find((v) => v && typeof v.lang === 'string' && v.lang.toLowerCase().startsWith('tr'));
-      if (trVoice) utter.voice = trVoice;
-      utter.onend = () => { if (typeof onEnd === 'function') onEnd(); };
-      utter.onerror = () => { if (typeof onEnd === 'function') onEnd(); };
-      window.speechSynthesis.speak(utter);
-      return true;
-    } catch (e) {
-      if (typeof onEnd === 'function') onEnd();
-      return false;
+    const mySession = ++speakSessionId;
+    const effectiveRate = Number(rate) > 0 ? Number(rate) : 1.0;
+
+    setSpeakingActive(true);
+    if (typeof onStart === 'function') {
+      try { onStart(); } catch (e) {}
     }
+
+    const speakChunkAt = (index) => {
+      if (mySession !== speakSessionId) return;
+      if (index >= chunks.length) {
+        activeUtterances = [];
+        setSpeakingActive(false);
+        if (typeof onEnd === 'function') onEnd();
+        return;
+      }
+
+      try {
+        const utter = new window.SpeechSynthesisUtterance(chunks[index]);
+        const trVoice = cachedTurkishVoice || pickTurkishVoice();
+        utter.lang = 'tr-TR';
+        utter.rate = effectiveRate;
+        if (trVoice) utter.voice = trVoice;
+
+        activeUtterances.push(utter);
+
+        utter.onend = () => {
+          if (mySession !== speakSessionId) return;
+          speakChunkAt(index + 1);
+        };
+        utter.onerror = () => {
+          if (mySession !== speakSessionId) return;
+          activeUtterances = [];
+          setSpeakingActive(false);
+          if (typeof onEnd === 'function') onEnd();
+        };
+
+        window.speechSynthesis.speak(utter);
+      } catch (e) {
+        if (mySession !== speakSessionId) return;
+        activeUtterances = [];
+        setSpeakingActive(false);
+        if (typeof onEnd === 'function') onEnd();
+      }
+    };
+
+    speakDelayTimer = setTimeout(() => {
+      speakDelayTimer = null;
+      if (mySession !== speakSessionId) return;
+      speakChunkAt(0);
+    }, 60);
+
+    return true;
+  }
+
+  function isSpeaking() {
+    return speakingActive;
   }
 
   function getAutoRead() {
-    return safeGetStorage(STORAGE_KEYS.autoRead) === '1';
+    const raw = safeGetStorage(STORAGE_KEYS.autoRead);
+    if (raw === null || raw === undefined || raw === '') return true;
+    return raw !== '0';
   }
 
   function setAutoRead(enabled) {
@@ -580,8 +1003,14 @@
   window.YksVoice = {
     supportsRecognition,
     startListening,
+    supportsAudioRecording,
+    pickSupportedAudioMimeType,
+    startAudioRecording,
+    unlockSpeech,
+    splitTextForSpeech,
     speak,
     stopSpeaking,
+    isSpeaking,
     stripMarkdownForSpeech,
     getAutoRead,
     setAutoRead
@@ -595,7 +1024,10 @@
     expanded: true,
     loading: false,
     listening: false,
+    recording: false,
+    recordingSec: 0,
     activeListener: null,
+    activeRecorder: null,
     lastAnswerText: '',
     lastModelUsed: '',
     lastPrompt: '',
@@ -740,6 +1172,34 @@
     return lines.join('\n');
   }
 
+  function buildAudioTutorPrompt(ctx) {
+    const lines = [];
+    if (ctx && ctx.isQuestion) {
+      lines.push('Aşağıdaki YKS sorusu üzerinde çalışan öğrenci sana sesli bir soru sordu:');
+      lines.push(`Ders/Konu: ${[ctx.sinav, ctx.ders, ctx.konu].filter(Boolean).join(' • ') || 'YKS EA'}`);
+      lines.push(`Soru: ${ctx.soru}`);
+      if (ctx.siklar.length > 0) {
+        lines.push('Şıklar:');
+        ctx.siklar.forEach((s) => lines.push(`- ${s}`));
+      }
+      if (ctx.aciklama) {
+        lines.push(`Mevcut çözüm notu: ${ctx.aciklama}`);
+      }
+      lines.push('');
+    } else {
+      lines.push('Öğrenci Genel YKS 2027 EA Hocasına sesli bir soru sordu.');
+    }
+    lines.push('Öğrenci sorusunu ekteki Türkçe ses kaydıyla sordu. Önce "🎙️ Anladığım soru: ..." şeklinde 1 satırla ne sorduğunu kısaca özetle, ardından doğrudan net, kısa ve sesli okumaya uygun Türkçe cevabı ver.');
+    return lines.join('\n');
+  }
+
+  function formatRecDuration(sec) {
+    const s = Math.max(0, Math.floor(Number(sec) || 0));
+    const mins = Math.floor(s / 60);
+    const rem = String(s % 60).padStart(2, '0');
+    return `${mins}:${rem}`;
+  }
+
   function buildYouTubeSearchUrl(ctx, userPrompt) {
     const baseParts = [];
     if (ctx && ctx.isQuestion) {
@@ -785,7 +1245,10 @@
   function updateMicButtonUI() {
     const btn = document.getElementById('v17MicBtn');
     if (!btn) return;
-    if (tutorState.listening) {
+    if (tutorState.recording) {
+      btn.className = 'min-h-[48px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2.5 text-[15px] font-bold text-white shadow-sm transition hover:bg-rose-700';
+      btn.textContent = `⏹️ Kaydı Bitir & Gönder (${formatRecDuration(tutorState.recordingSec)})`;
+    } else if (tutorState.listening) {
       btn.className = 'min-h-[48px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2.5 text-[15px] font-bold text-white shadow-sm transition hover:bg-rose-700';
       btn.textContent = '🔴 Dinleniyor...';
     } else {
@@ -793,6 +1256,22 @@
       btn.textContent = '🎙️ Konuş';
     }
   }
+
+  function updateAnswerSpeakButtonUI() {
+    const btn = document.getElementById('v17SpeakAnswerBtn');
+    if (!btn) return;
+    if (window.YksVoice.isSpeaking()) {
+      btn.className = 'min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-[15px] font-bold text-white shadow-sm transition hover:bg-rose-700';
+      btn.textContent = '⏹️ Durdur';
+    } else {
+      btn.className = 'min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-[15px] font-bold text-white shadow-sm transition hover:bg-emerald-700';
+      btn.textContent = '🔊 Cevabı Sesli Dinle';
+    }
+  }
+
+  onSpeakingChangeCb = () => {
+    updateAnswerSpeakButtonUI();
+  };
 
   function updateTutorContextUI() {
     const ctx = getActiveQuestionContext();
@@ -921,6 +1400,11 @@
               <span class="text-[15px] font-extrabold text-emerald-900 dark:text-emerald-200">MEB / TDK Hoca Yanıtı</span>
               <span id="v17TutorModelBadge" class="rounded-full bg-white px-2.5 py-0.5 text-[13px] font-bold text-slate-600 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"></span>
             </div>
+            <div>
+              <button id="v17SpeakAnswerBtn" type="button" class="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-[15px] font-bold text-white shadow-sm transition hover:bg-emerald-700">
+                🔊 Cevabı Sesli Dinle
+              </button>
+            </div>
             <div id="v17TutorAnswerText" class="text-[15px] sm:text-base leading-relaxed text-slate-900 dark:text-slate-100 break-words"></div>
 
             <!-- 4 Shortcut Buttons -->
@@ -947,6 +1431,7 @@
     bindTutorEvents();
     updateAutoReadButtonUI();
     updateMicButtonUI();
+    updateAnswerSpeakButtonUI();
     updateTutorContextUI();
   }
 
@@ -1017,6 +1502,47 @@
     }
   }
 
+  async function askTutorWithAudio({ base64Data, mimeType }) {
+    if (tutorState.loading) return;
+    if (!base64Data) {
+      setTutorStatus('Ses kaydı verisi boş. Tekrar dene veya yazarak sor.', 'error');
+      return;
+    }
+
+    const sendBtn = document.getElementById('v17SendBtn');
+    tutorState.loading = true;
+    if (sendBtn) {
+      sendBtn.disabled = true;
+      sendBtn.textContent = 'Dinliyor & Düşünüyor...';
+    }
+    setTutorStatus('🎧 Ses kaydın hocaya gönderiliyor...', 'active');
+
+    const ctx = getActiveQuestionContext();
+    try {
+      const result = await window.YksAI.generate({
+        parts: [
+          { inlineData: { mimeType: mimeType || 'audio/webm', data: base64Data } },
+          { text: buildAudioTutorPrompt(ctx) }
+        ],
+        systemInstruction: SYSTEM_INSTRUCTION,
+        feature: 'voice_tutor',
+        temperature: 0.35,
+        maxOutputTokens: 700,
+        timeoutMs: 45000
+      });
+      showTutorAnswer(result.text, result.modelUsed, 'Sesli soru');
+      setTutorStatus(`Sesli sorun yanıtlandı (${result.modelUsed}).`, 'success');
+    } catch (err) {
+      setTutorStatus((err && err.message) || 'Sesli soru yanıtlanamadı. Tekrar dene.', 'error');
+    } finally {
+      tutorState.loading = false;
+      if (sendBtn) {
+        sendBtn.disabled = false;
+        sendBtn.textContent = 'Gönder';
+      }
+    }
+  }
+
   function bindTutorEvents() {
     const headerBtn = document.getElementById('v17TutorHeaderBtn');
     const bodyEl = document.getElementById('v17TutorBody');
@@ -1024,6 +1550,7 @@
     const inputEl = document.getElementById('v17TutorInput');
     const micBtn = document.getElementById('v17MicBtn');
     const sendBtn = document.getElementById('v17SendBtn');
+    const speakAnswerBtn = document.getElementById('v17SpeakAnswerBtn');
     const autoReadBtn = document.getElementById('v17AutoReadToggle');
     const stopBtn = document.getElementById('v17StopBtn');
     const pinBtn = document.getElementById('v17ShortcutPin');
@@ -1040,19 +1567,37 @@
 
     document.querySelectorAll('.v17-chip').forEach((chip) => {
       chip.addEventListener('click', () => {
+        window.YksVoice.unlockSpeech();
         const prompt = chip.getAttribute('data-v17-chip') || '';
         askTutor(prompt);
       });
     });
 
     if (sendBtn) {
-      sendBtn.addEventListener('click', () => askTutor());
+      sendBtn.addEventListener('click', () => {
+        window.YksVoice.unlockSpeech();
+        askTutor();
+      });
+    }
+
+    if (speakAnswerBtn) {
+      speakAnswerBtn.addEventListener('click', () => {
+        if (window.YksVoice.isSpeaking()) {
+          window.YksVoice.stopSpeaking();
+          setTutorStatus('Sesli okuma durduruldu.', 'info');
+          return;
+        }
+        if (!tutorState.lastAnswerText) return;
+        window.YksVoice.unlockSpeech();
+        window.YksVoice.speak(tutorState.lastAnswerText);
+      });
     }
 
     if (inputEl) {
       inputEl.addEventListener('keydown', (e) => {
         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
           e.preventDefault();
+          window.YksVoice.unlockSpeech();
           askTutor();
         }
       });
@@ -1060,10 +1605,69 @@
 
     if (micBtn) {
       micBtn.addEventListener('click', () => {
+        window.YksVoice.unlockSpeech();
+
+        if (tutorState.recording && tutorState.activeRecorder) {
+          setTutorStatus('Ses kaydı işleniyor...', 'active');
+          tutorState.activeRecorder.stop();
+          return;
+        }
+
         if (tutorState.listening && tutorState.activeListener) {
           tutorState.activeListener.stop();
           return;
         }
+
+        if (window.YksVoice.supportsAudioRecording()) {
+          window.YksVoice.stopSpeaking();
+          setTutorStatus('Mikrofon izni isteniyor...', 'active');
+
+          const handle = window.YksVoice.startAudioRecording({
+            fallbackInputEl: inputEl,
+            onStart: () => {
+              tutorState.recording = true;
+              tutorState.recordingSec = 0;
+              updateMicButtonUI();
+              setTutorStatus('🎙️ Kayıt başladı! Sorunu konuş, bitince "Kaydı Bitir & Gönder" butonuna bas.', 'active');
+            },
+            onTick: (sec) => {
+              tutorState.recordingSec = sec;
+              updateMicButtonUI();
+            },
+            onComplete: ({ base64Data, mimeType }) => {
+              tutorState.recording = false;
+              tutorState.recordingSec = 0;
+              tutorState.activeRecorder = null;
+              updateMicButtonUI();
+              askTutorWithAudio({ base64Data, mimeType });
+            },
+            onCancel: () => {
+              tutorState.recording = false;
+              tutorState.recordingSec = 0;
+              tutorState.activeRecorder = null;
+              updateMicButtonUI();
+              setTutorStatus('Ses kaydı iptal edildi.', 'info');
+            },
+            onError: ({ message }) => {
+              tutorState.recording = false;
+              tutorState.recordingSec = 0;
+              tutorState.activeRecorder = null;
+              updateMicButtonUI();
+              setTutorStatus(message || IPHONE_DICTATION_HINT, 'error');
+            }
+          });
+
+          if (handle && handle.supported) {
+            tutorState.activeRecorder = handle;
+          } else {
+            tutorState.recording = false;
+            tutorState.recordingSec = 0;
+            tutorState.activeRecorder = null;
+            updateMicButtonUI();
+          }
+          return;
+        }
+
         tutorState.listening = true;
         updateMicButtonUI();
         setTutorStatus('Seni dinliyorum... Sorunu Türkçe olarak söyle.', 'active');
@@ -1104,6 +1708,7 @@
     if (autoReadBtn) {
       autoReadBtn.addEventListener('click', () => {
         const next = window.YksVoice.setAutoRead(!window.YksVoice.getAutoRead());
+        if (next) window.YksVoice.unlockSpeech();
         updateAutoReadButtonUI();
         notify(next ? 'Otomatik sesli okuma açıldı.' : 'Otomatik sesli okuma kapatıldı.', 'info');
       });
@@ -1112,9 +1717,15 @@
     if (stopBtn) {
       stopBtn.addEventListener('click', () => {
         window.YksVoice.stopSpeaking();
+        if (tutorState.recording && tutorState.activeRecorder) {
+          tutorState.activeRecorder.cancel();
+        }
         if (tutorState.listening && tutorState.activeListener) {
           tutorState.activeListener.stop();
         }
+        tutorState.recording = false;
+        tutorState.recordingSec = 0;
+        tutorState.activeRecorder = null;
         tutorState.listening = false;
         tutorState.activeListener = null;
         updateMicButtonUI();

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'yks-ea-2027-v27';
+const CACHE_NAME = 'yks-ea-2027-v28';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -41,6 +41,9 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   const isSameOrigin = url.origin === self.location.origin;
+  const isKatexCdn = url.hostname === 'cdn.jsdelivr.net' && url.pathname.startsWith('/npm/katex');
+
+  if (!isSameOrigin && !isKatexCdn) return;
 
   if (isSameOrigin) {
     // Network-first for app shell so updates arrive immediately when online, fallback to cache offline
@@ -53,32 +56,20 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(event.request).then((cached) => cached || caches.match('./index.html')))
+        .catch(() =>
+          caches.match(event.request)
+            .then((cached) => cached || caches.match('./index.html'))
+            .then((res) => res || new Response('Offline', { status: 503 }))
+        )
     );
     return;
   }
 
   // Cache-first for KaTeX CDN assets (CSS, JS, fonts) so offline math rendering stays instant
-  if (url.hostname === 'cdn.jsdelivr.net' && url.pathname.startsWith('/npm/katex')) {
-    event.respondWith(
-      caches.match(event.request).then((cached) => {
-        if (cached) return cached;
-        return fetch(event.request).then((res) => {
-          if (res && (res.status === 200 || res.type === 'opaque')) {
-            const clone = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-          }
-          return res;
-        });
-      })
-    );
-    return;
-  }
-
-  // Stale-while-revalidate for CDN scripts, icons & Google Fonts (supports opaque responses)
   event.respondWith(
     caches.match(event.request).then((cached) => {
-      const fetchPromise = fetch(event.request)
+      if (cached) return cached;
+      return fetch(event.request)
         .then((res) => {
           if (res && (res.status === 200 || res.type === 'opaque')) {
             const clone = res.clone();
@@ -86,8 +77,7 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => cached);
-      return cached || fetchPromise;
+        .catch(() => new Response('Offline', { status: 503 }));
     })
   );
 });

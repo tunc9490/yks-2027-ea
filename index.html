@@ -84,49 +84,116 @@
     </div>
   </div>
 
-  <!-- Mini AI Question Generator Modal -->
+  <!-- Mini AI Question Generator & Auto Marathon Modal -->
   <div id="aiGenModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-    <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+    <div class="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
       <div class="flex items-start justify-between gap-2">
         <div>
-          <h3 class="text-lg font-extrabold text-slate-900 dark:text-white">✨ AI Zayıf Konu Soru Üreticisi</h3>
-          <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">MEB 2027 Eşit Ağırlık müfredatına uygun 5 özgün soru üretip hemen test başlatır.</p>
+          <h3 class="text-lg font-extrabold text-slate-900 dark:text-white">✨ AI Soru Üreticisi &amp; Maraton</h3>
+          <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">MEB 2027 Eşit Ağırlık müfredatına uygun özgün sorular üret veya arka planda toplu maraton başlat.</p>
         </div>
       </div>
-      <div class="mt-4 space-y-3">
-        <label class="block">
-          <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Ders / Hedef</span>
-          <select id="aiGenDers" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
-            <option value="weak">Zayıf Konularım (Otomatik)</option>
-            <option value="AYT Edebiyat">AYT Edebiyat</option>
-            <option value="AYT Tarih-1">AYT Tarih-1</option>
-            <option value="AYT Coğrafya-1">AYT Coğrafya-1</option>
-            <option value="TYT Dil Bilgisi">TYT Dil Bilgisi</option>
-            <option value="TYT Sosyal">TYT Sosyal</option>
-          </select>
-        </label>
-        <label class="block">
-          <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Konu (İsteğe Bağlı)</span>
-          <input id="aiGenKonu" type="text" placeholder="örn. Servet-i Fünun, İslamiyet Öncesi Türk Tarihi..." class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
-        </label>
-        <label class="block">
-          <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Zorluk Seviyesi</span>
-          <select id="aiGenZorluk" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
-            <option value="kolay">Kolay</option>
-            <option value="orta" selected>Orta</option>
-            <option value="zor">Zor</option>
-          </select>
-        </label>
-        <label class="flex cursor-pointer items-start gap-2 rounded-xl border border-indigo-200/70 bg-indigo-50/50 px-3 py-2 text-[11px] font-semibold text-indigo-800 dark:border-indigo-900/50 dark:bg-indigo-950/30 dark:text-indigo-200">
-          <input id="aiGenIncludeVisuals" type="checkbox" checked class="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
-          <span>🗺️ ÖSYM tarzı haritalı / grafikli sorular da üret</span>
-        </label>
-        <p id="aiGenRefInfo" class="rounded-xl border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-[11px] font-semibold text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">📌 Referans: 2027 YKS Müfredatı &amp; ÖSYM Standartları</p>
-        <p id="aiGenStatus" class="hidden rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300"></p>
+
+      <!-- Tab Switcher -->
+      <div class="mt-4 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+        <button id="aiGenTabSingle" type="button" class="rounded-lg bg-white px-3 py-1.5 text-xs font-extrabold text-indigo-700 shadow-sm transition dark:bg-slate-900 dark:text-indigo-300">✨ Tekli Üretim (5 Soru)</button>
+        <button id="aiGenTabMarathon" type="button" class="rounded-lg px-3 py-1.5 text-xs font-bold text-slate-600 transition hover:text-slate-900 dark:text-slate-300 dark:hover:text-white">🤖 Otomatik Maraton</button>
       </div>
-      <div class="mt-5 flex justify-end gap-2">
-        <button id="aiGenCancelBtn" type="button" class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">Vazgeç</button>
-        <button id="aiGenSubmitBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:from-violet-700 hover:to-indigo-700 transition">✨ 5 Özgün Soru Üret</button>
+
+      <!-- Single Generation Pane -->
+      <div id="aiGenSinglePane">
+        <div class="mt-4 space-y-3">
+          <label class="block">
+            <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Ders / Hedef</span>
+            <select id="aiGenDers" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+              <option value="weak">Zayıf Konularım (Otomatik)</option>
+              <option value="AYT Edebiyat">AYT Edebiyat</option>
+              <option value="AYT Tarih-1">AYT Tarih-1</option>
+              <option value="AYT Coğrafya-1">AYT Coğrafya-1</option>
+              <option value="TYT Dil Bilgisi">TYT Dil Bilgisi</option>
+              <option value="TYT Sosyal">TYT Sosyal</option>
+            </select>
+          </label>
+          <label class="block">
+            <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Konu (İsteğe Bağlı)</span>
+            <input id="aiGenKonu" type="text" placeholder="örn. Servet-i Fünun, İslamiyet Öncesi Türk Tarihi..." class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+          </label>
+          <label class="block">
+            <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Zorluk Seviyesi</span>
+            <select id="aiGenZorluk" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+              <option value="kolay">Kolay</option>
+              <option value="orta" selected>Orta</option>
+              <option value="zor">Zor</option>
+            </select>
+          </label>
+          <label class="flex cursor-pointer items-start gap-2 rounded-xl border border-indigo-200/70 bg-indigo-50/50 px-3 py-2 text-[11px] font-semibold text-indigo-800 dark:border-indigo-900/50 dark:bg-indigo-950/30 dark:text-indigo-200">
+            <input id="aiGenIncludeVisuals" type="checkbox" checked class="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+            <span>🗺️ ÖSYM tarzı haritalı / grafikli sorular da üret</span>
+          </label>
+          <p id="aiGenRefInfo" class="rounded-xl border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-[11px] font-semibold text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">📌 Referans: 2027 YKS Müfredatı &amp; ÖSYM Standartları</p>
+          <p id="aiGenStatus" class="hidden rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300"></p>
+        </div>
+        <div class="mt-5 flex justify-end gap-2">
+          <button id="aiGenCancelBtn" type="button" class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">Vazgeç</button>
+          <button id="aiGenSubmitBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:from-violet-700 hover:to-indigo-700 transition">✨ 5 Özgün Soru Üret</button>
+        </div>
+      </div>
+
+      <!-- Auto Marathon Pane -->
+      <div id="aiGenMarathonPane" class="hidden">
+        <div class="mt-4 space-y-3">
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label class="block">
+              <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Hedef Soru Sayısı</span>
+              <select id="marathonTargetCount" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                <option value="50">50 soru (10 tur)</option>
+                <option value="100">100 soru (20 tur)</option>
+                <option value="150" selected>150 soru (30 tur)</option>
+                <option value="200">200 soru (40 tur)</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Tur Arası Bekleme</span>
+              <select id="marathonDelaySec" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                <option value="30">30 sn</option>
+                <option value="45" selected>45 sn (Önerilen)</option>
+                <option value="60">60 sn</option>
+              </select>
+            </label>
+          </div>
+          <label class="block">
+            <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Ders Kapsamı</span>
+            <select id="marathonSubjectScope" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+              <option value="all" selected>Tüm 5 EA Dersi (Dengeli Dağılım)</option>
+              <option value="AYT Edebiyat">AYT Edebiyat</option>
+              <option value="AYT Tarih-1">AYT Tarih-1</option>
+              <option value="AYT Coğrafya-1">AYT Coğrafya-1</option>
+              <option value="TYT Dil Bilgisi">TYT Dil Bilgisi</option>
+              <option value="TYT Sosyal">TYT Sosyal</option>
+            </select>
+          </label>
+          <label class="flex cursor-pointer items-start gap-2 rounded-xl border border-emerald-200/70 bg-emerald-50/50 px-3 py-2 text-[11px] font-semibold text-emerald-900 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200">
+            <input id="marathonIncludeVisuals" type="checkbox" checked class="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+            <span>🗺️ Haritalı / grafikli ÖSYM soruları da üret</span>
+          </label>
+
+          <!-- Live Marathon Progress -->
+          <div id="marathonStatusBox" class="rounded-xl border border-slate-200 bg-slate-50/90 p-3 dark:border-slate-700 dark:bg-slate-800/60">
+            <div class="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-800 dark:text-slate-100">
+              <span id="marathonStatusText">Üretilen: 0 / 150 • Hazır</span>
+              <span id="marathonPercentText" class="tabular-nums text-indigo-600 dark:text-indigo-300">%0</span>
+            </div>
+            <div class="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+              <div id="marathonProgressBar" class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-indigo-600 transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <p id="marathonSubStatus" class="mt-2 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">Her 5 soruluk tur tamamlandığı anda tarayıcına (localStorage + IndexedDB) kaydedilir. Kota dolarsa maraton güvenle durur.</p>
+          </div>
+        </div>
+        <div class="mt-5 flex flex-wrap items-center justify-end gap-2">
+          <button id="marathonCloseBtn" type="button" class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">Kapat</button>
+          <button id="marathonStopBtn" type="button" class="hidden inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-rose-700 transition">⏹ Durdur</button>
+          <button id="marathonStartBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:from-emerald-700 hover:to-teal-700 transition">▶ Maratonu Başlat</button>
+        </div>
       </div>
     </div>
   </div>
@@ -345,6 +412,9 @@
               </button>
               <button id="homeAiGenBtn" type="button" class="inline-flex w-fit items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:from-violet-700 hover:to-indigo-700 transition">
                 <span>✨ AI ile 5 Yeni Soru Üret</span>
+              </button>
+              <button id="homeMarathonBtn" type="button" class="inline-flex w-fit items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:from-emerald-700 hover:to-teal-700 transition">
+                <span>🤖 Otomatik Maraton</span>
               </button>
             </div>
           </div>
@@ -4939,7 +5009,7 @@
       return { refs: [], scope: 'none' };
     }
 
-    function buildAiQuestionPrompt({ sinav, targetDers, targetKonu, zorluk, pastRefs = [], includeVisuals = true }) {
+    function buildAiQuestionPrompt({ sinav, targetDers, targetKonu, zorluk, pastRefs = [], includeVisuals = true, avoidQuestions = [] }) {
       let refSection = '';
       if (pastRefs.length > 0) {
         const examples = pastRefs.map((q, idx) => {
@@ -4951,6 +5021,11 @@
 ÖSYM Tarz ve Zorluk Referansı (KOPYALAMA, sadece soru kökü, paragraf uzunluğu, bilgi derinliği ve çeldirici kalitesini örnek al; tamamen özgün yeni sorular üret):
 ${examples}`;
       }
+
+      const avoidList = (avoidQuestions || []).map(s => String(s || '').trim()).filter(Boolean);
+      const avoidSection = avoidList.length > 0
+        ? `\n\nTEKRAR ÖNLEME — Aşağıdaki mevcut sorulara benzer veya tekrar eden soru üretme:\n${avoidList.map((s, idx) => `${idx + 1}. ${s}`).join('\n')}`
+        : '';
 
       const visualRule = includeVisuals
         ? `
@@ -4975,7 +5050,7 @@ Aşağıdaki kriterlere göre TAM OLARAK 5 adet özgün, bilgi ve yorum gücü y
 - Sınav: ${sinav}
 - Ders: ${targetDers}
 - Hedef Konu(lar): ${targetKonu}
-- Zorluk: ${zorluk}${refSection}${visualRule}
+- Zorluk: ${zorluk}${refSection}${avoidSection}${visualRule}
 
 ÇIKTI KURALI: Yalnızca geçerli bir JSON dizisi ([...]) döndür. Her eleman şu alanlara sahip olsun:
 {
@@ -5028,6 +5103,31 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
         : '📌 Referans: 2027 YKS Müfredatı & ÖSYM Standartları';
     }
 
+    function switchAiGenTab(tab = 'single') {
+      const isMarathon = tab === 'marathon';
+      const tabSingle = document.getElementById('aiGenTabSingle');
+      const tabMarathon = document.getElementById('aiGenTabMarathon');
+      const singlePane = document.getElementById('aiGenSinglePane');
+      const marathonPane = document.getElementById('aiGenMarathonPane');
+      if (singlePane) singlePane.classList.toggle('hidden', isMarathon);
+      if (marathonPane) marathonPane.classList.toggle('hidden', !isMarathon);
+      if (tabSingle && tabMarathon) {
+        const activeCls = ['bg-white', 'text-indigo-700', 'shadow-sm', 'font-extrabold', 'dark:bg-slate-900', 'dark:text-indigo-300'];
+        const idleCls = ['text-slate-600', 'font-bold', 'dark:text-slate-300'];
+        if (isMarathon) {
+          tabSingle.classList.remove(...activeCls);
+          tabSingle.classList.add(...idleCls);
+          tabMarathon.classList.add(...activeCls);
+          tabMarathon.classList.remove(...idleCls);
+        } else {
+          tabMarathon.classList.remove(...activeCls);
+          tabMarathon.classList.add(...idleCls);
+          tabSingle.classList.add(...activeCls);
+          tabSingle.classList.remove(...idleCls);
+        }
+      }
+    }
+
     function openAiGenModal(preset = {}) {
       const apiKey = getGeminiApiKey();
       if (!apiKey) {
@@ -5054,6 +5154,7 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
         }
       }
       updateAiGenRefBadge();
+      switchAiGenTab(preset.tab === 'marathon' ? 'marathon' : 'single');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
     }
@@ -5131,6 +5232,483 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
       } finally {
         setButtonLoading(buttonEl, false);
       }
+    }
+
+    // --- AUTOMATIC QUESTION MARATHON (v15) ---
+    const MARATHON_SUBJECT_ORDER = [
+      'AYT Edebiyat',
+      'AYT Tarih-1',
+      'AYT Coğrafya-1',
+      'TYT Dil Bilgisi',
+      'TYT Sosyal'
+    ];
+
+    const MARATHON_TOPICS_2027 = {
+      'AYT Edebiyat': [
+        'İslamiyet Öncesi ve Geçiş Dönemi Türk Edebiyatı',
+        'Halk Edebiyatı (Âşık, Tekke ve Anonim)',
+        'Divan Edebiyatı Nazım Biçimleri ve Şairleri',
+        'Edebi Sanatlar ve Şiir Bilgisi (Ahenk Unsurları)',
+        'Tanzimat 1. ve 2. Dönem Edebiyatı',
+        'Servet-i Fünun ve Fecr-i Ati Edebiyatı',
+        'Milli Edebiyat Roman ve Şiiri',
+        'Cumhuriyet Dönemi Şiiri (Beş Hececiler, Garip, İkinci Yeni)',
+        'Cumhuriyet Dönemi Romanı ve Tiyatrosu',
+        'Edebi Akımlar (Klasisizm, Romantizm, Realizm, Sembolizm)'
+      ],
+      'AYT Tarih-1': [
+        'Tarih Bilimi ve İlk Çağ Uygarlıkları',
+        'İslamiyet Öncesi Türk Tarihi',
+        'İslam Tarihi ve İlk Türk-İslam Devletleri',
+        'Türkiye Tarihi ve Anadolu Selçuklu Devleti',
+        'Osmanlı Kuruluş ve Yükselme Dönemi',
+        'Osmanlı Kültür ve Medeniyeti',
+        'Osmanlı Duraklama, Gerileme ve Islahatlar',
+        'Osmanlı Dağılma Dönemi ve Trablusgarp-Balkan Savaşları',
+        'I. Dünya Savaşı ve Kurtuluş Savaşı Hazırlık-Cepheler',
+        'Atatürk İlke ve İnkılapları'
+      ],
+      'AYT Coğrafya-1': [
+        'Biyoçeşitlilik, Ekosistem ve Madde Döngüleri',
+        'Ekstrem Doğa Olayları ve Küresel İklim Değişikliği',
+        'Nüfus Politikaları, Şehirlerin Fonksiyonları ve Yerleşmeler',
+        'Ekonomik Faaliyetler ve Doğal Kaynaklar',
+        'Türkiye Ekonomisi: Tarım ve Hayvancılık',
+        'Türkiye Ekonomisi: Madenler, Enerji Kaynakları ve Sanayi',
+        'Türkiye’de Ulaşım, Ticaret ve Turizm',
+        'Küresel Ticaret Bölgeleri ve Uluslararası Örgütler',
+        'Çevre Sorunları, Geri Dönüşüm ve Sürdürülebilirlik'
+      ],
+      'TYT Dil Bilgisi': [
+        'Ses Olayları (Ünlü/Ünsüz Uyumları ve Değişimleri)',
+        'Yazım Kuralları (Büyük Harfler, Birleşik Sözcükler, de/ki/mi)',
+        'Noktalama İşaretleri (Virgül, Noktalı Virgül, İki Nokta)',
+        'Sözcükte Yapı (Kök, Gövde, Yapım ve Çekim Ekleri)',
+        'İsim, Sıfat ve Tamlamalar',
+        'Zamir, Zarf, Edat, Bağlaç ve Ünlem',
+        'Fiiller, Kip, Ek Fiil ve Fiilde Çatı',
+        'Fiilimsiler (İsim-Fiil, Sıfat-Fiil, Zarf-Fiil)',
+        'Cümlenin Ögeleri ve Cümle Türleri',
+        'Anlatım Bozuklukları'
+      ],
+      'TYT Sosyal': [
+        'Coğrafya: Dünya’nın Şekli, Hareketleri ve Koordinat Sistemi',
+        'Coğrafya: İklim Tipleri, Basınç, Rüzgârlar ve Yağış',
+        'Coğrafya: İç ve Dış Kuvvetler, Harita Bilgisi',
+        'Coğrafya: Nüfus Piramitleri, Göç ve Bölge Sınıflandırması',
+        'Tarih: İlk ve Orta Çağlarda Türk Dünyası',
+        'Tarih: Osmanlı Devleti ve Milli Mücadele Temel Bilgileri',
+        'Felsefe: Bilgi, Varlık, Ahlak ve Bilim Felsefesi',
+        'Din Kültürü: İnanç, İbadet, Ahlak ve İslam Düşüncesi'
+      ]
+    };
+
+    let marathonState = {
+      running: false,
+      stopRequested: false,
+      wakeLock: null
+    };
+
+    function createMarathonRotationPlanner(subjectScope = 'all', randomFn = Math.random) {
+      const subjects = (subjectScope && subjectScope !== 'all' && MARATHON_TOPICS_2027[subjectScope])
+        ? [subjectScope]
+        : [...MARATHON_SUBJECT_ORDER];
+      const difficulties = ['kolay', 'orta', 'zor'];
+      const topicBags = new Map();
+      let subjectIdx = 0;
+      let roundIdx = 0;
+
+      const shuffle = (arr) => {
+        const copy = [...arr];
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(randomFn() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+      };
+
+      return {
+        next() {
+          const ders = subjects[subjectIdx % subjects.length];
+          subjectIdx++;
+          const sinav = ders.startsWith('TYT') ? 'TYT' : 'AYT';
+          let bag = topicBags.get(ders);
+          if (!bag || bag.length === 0) {
+            bag = shuffle(MARATHON_TOPICS_2027[ders] || [`${ders} Çekirdek Kazanımları`]);
+            topicBags.set(ders, bag);
+          }
+          const konu = bag.shift();
+          const zorluk = difficulties[roundIdx % difficulties.length];
+          roundIdx++;
+          return { ders, sinav, konu, zorluk };
+        }
+      };
+    }
+
+    function getRecentQuestionPrefixes(allQuestions, targetDers, limit = 10) {
+      return (allQuestions || [])
+        .filter(q => q && q.ders === targetDers && typeof q.soru === 'string' && q.soru.trim())
+        .slice(-limit)
+        .map(q => q.soru.replace(/\s+/g, ' ').trim().slice(0, 60));
+    }
+
+    function deduplicateAiQuestions(existingPool, incoming) {
+      const normKey = (ders, soru) => {
+        const normTxt = typeof normalizeTrUpper === 'function'
+          ? normalizeTrUpper(soru || '')
+          : String(soru || '').toUpperCase().trim();
+        return `${ders || ''}::${normTxt.replace(/[^A-Z0-9]+/g, ' ').trim().slice(0, 90)}`;
+      };
+      const seen = new Set((existingPool || []).map(q => normKey(q?.ders, q?.soru)));
+      const unique = [];
+      let duplicateCount = 0;
+      for (const q of incoming || []) {
+        const key = normKey(q?.ders, q?.soru);
+        if (seen.has(key)) {
+          duplicateCount++;
+        } else {
+          seen.add(key);
+          unique.push(q);
+        }
+      }
+      return { unique, duplicateCount };
+    }
+
+    function isQuotaExceededError(err) {
+      const st = Number(err?.status || 0);
+      if (st === 429) return true;
+      const msg = String(err?.message || '');
+      return /429|RESOURCE_EXHAUSTED|quota|hız sınırı|kota|rate limit/i.test(msg);
+    }
+
+    async function callMarathonRoundWithResilience({
+      apiKey,
+      model,
+      payload,
+      parseFn = null,
+      onStatus = () => {},
+      waitFn = sleepMs,
+      callFn = callGeminiGenerateContent,
+      isStopped = () => false
+    }) {
+      const retryDelays = [20000, 45000];
+      let primaryQuota = false;
+      let lastErr = null;
+
+      const attemptOnce = async (targetModel) => {
+        const rawText = await callFn(apiKey, targetModel, payload, { timeoutMs: 45000 });
+        if (!rawText || !String(rawText).trim()) {
+          throw new Error('Gemini API boş yanıt döndürdü.');
+        }
+        const parsed = typeof parseFn === 'function' ? parseFn(rawText) : null;
+        return { rawText, parsed, usedModel: targetModel };
+      };
+
+      for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
+        if (isStopped()) {
+          const stopErr = new Error('MARATHON_STOPPED');
+          stopErr.stopped = true;
+          throw stopErr;
+        }
+        try {
+          return await attemptOnce(model);
+        } catch (err) {
+          lastErr = err;
+          if (isQuotaExceededError(err)) primaryQuota = true;
+          if (!isRetryableGeminiError(err)) throw err;
+          if (attempt < retryDelays.length) {
+            const delay = retryDelays[attempt];
+            onStatus(`${model} ${describeRetryReason(err)} — ${delay / 1000} sn beklenip tekrar deneniyor...`);
+            await waitFn(delay);
+          }
+        }
+      }
+
+      if (isStopped()) {
+        const stopErr = new Error('MARATHON_STOPPED');
+        stopErr.stopped = true;
+        throw stopErr;
+      }
+
+      const fallbackModel = getFallbackFreeModel(model);
+      onStatus(`${model} yanıt vermedi — yedek model (${fallbackModel}) deneniyor...`);
+      try {
+        return await attemptOnce(fallbackModel);
+      } catch (fbErr) {
+        if (primaryQuota && isQuotaExceededError(fbErr)) {
+          fbErr.bothModelsQuota = true;
+        }
+        throw fbErr;
+      }
+    }
+
+    async function runQuestionMarathon({
+      targetCount = 150,
+      subjectScope = 'all',
+      delaySec = 45,
+      includeVisuals = true,
+      apiKey,
+      model = 'gemini-3.8-flash'
+    }, {
+      getPool = () => questions,
+      onSaveRound = async () => {},
+      onProgress = () => {},
+      waitFn = sleepMs,
+      callFn = callGeminiGenerateContent,
+      isStopped = () => false,
+      randomFn = Math.random
+    } = {}) {
+      const target = Math.max(5, Number(targetCount) || 150);
+      const waitSec = Math.max(0, Number(delaySec) || 45);
+      const planner = createMarathonRotationPlanner(subjectScope, randomFn);
+      let producedCount = 0;
+      let duplicateTotal = 0;
+      let consecutiveBothQuota = 0;
+      let roundNum = 0;
+      const maxRounds = Math.ceil(target / 5) * 2 + 6;
+
+      while (producedCount < target && roundNum < maxRounds) {
+        if (isStopped()) {
+          return {
+            status: 'stopped',
+            producedCount,
+            duplicateTotal,
+            message: `Maraton durduruldu — toplam ${producedCount} yeni soru güvenle kaydedildi.`
+          };
+        }
+
+        const plan = planner.next();
+        roundNum++;
+        const pool = getPool();
+        const { refs: pastRefs } = selectPastExamStyleReferences(pool, plan.ders, plan.konu);
+        const avoidQuestions = getRecentQuestionPrefixes(pool, plan.ders, 10);
+
+        onProgress({
+          producedCount,
+          targetCount: target,
+          nextDers: plan.ders,
+          nextKonu: plan.konu,
+          subStatus: `Tur ${roundNum}: ${plan.ders} — ${plan.konu} üretiliyor...`
+        });
+
+        const prompt = buildAiQuestionPrompt({
+          sinav: plan.sinav,
+          targetDers: plan.ders,
+          targetKonu: plan.konu,
+          zorluk: plan.zorluk,
+          pastRefs,
+          includeVisuals,
+          avoidQuestions
+        });
+
+        try {
+          const { parsed } = await callMarathonRoundWithResilience({
+            apiKey,
+            model,
+            payload: {
+              contents: [{ role: 'user', parts: [{ text: prompt }] }],
+              generationConfig: { responseMimeType: 'application/json', temperature: 0.7 }
+            },
+            parseFn: (raw) => validateAiQuestionsPayload(raw, plan.ders, plan.konu, plan.zorluk),
+            onStatus: (msg) => onProgress({
+              producedCount,
+              targetCount: target,
+              nextDers: plan.ders,
+              nextKonu: plan.konu,
+              subStatus: msg
+            }),
+            waitFn,
+            callFn,
+            isStopped
+          });
+
+          consecutiveBothQuota = 0;
+          const { unique, duplicateCount } = deduplicateAiQuestions(getPool(), parsed || []);
+          duplicateTotal += duplicateCount;
+          if (unique.length > 0) {
+            await onSaveRound(unique);
+            producedCount += unique.length;
+          }
+
+          onProgress({
+            producedCount,
+            targetCount: target,
+            nextDers: plan.ders,
+            nextKonu: plan.konu,
+            subStatus: `Tur ${roundNum} kaydedildi (+${unique.length} yeni${duplicateCount > 0 ? `, ${duplicateCount} mükerrer elendi` : ''}).`
+          });
+        } catch (err) {
+          if (err?.stopped || isStopped()) {
+            return {
+              status: 'stopped',
+              producedCount,
+              duplicateTotal,
+              message: `Maraton durduruldu — toplam ${producedCount} yeni soru güvenle kaydedildi.`
+            };
+          }
+          if (err?.status === 401 || err?.status === 403) {
+            return {
+              status: 'auth_error',
+              producedCount,
+              duplicateTotal,
+              message: err.message || 'API anahtarı geçersiz veya yetkisiz.'
+            };
+          }
+          if (err?.bothModelsQuota) {
+            consecutiveBothQuota++;
+            if (consecutiveBothQuota >= 3) {
+              return {
+                status: 'quota_stopped',
+                producedCount,
+                duplicateTotal,
+                message: `Günlük ücretsiz API kotasına ulaşıldı — toplam ${producedCount} yeni soru güvenle kaydedildi`
+              };
+            }
+            onProgress({
+              producedCount,
+              targetCount: target,
+              nextDers: plan.ders,
+              nextKonu: plan.konu,
+              subStatus: `Her iki ücretsiz model kota sınırında (${consecutiveBothQuota}/3) — kısa süre beklenip yeniden denenecek...`
+            });
+          } else {
+            onProgress({
+              producedCount,
+              targetCount: target,
+              nextDers: plan.ders,
+              nextKonu: plan.konu,
+              subStatus: `Tur ${roundNum} atlandı (${describeRetryReason(err)}), sıradaki konuya geçiliyor...`
+            });
+          }
+        }
+
+        if (producedCount >= target || isStopped()) break;
+
+        for (let rem = waitSec; rem > 0; rem--) {
+          if (isStopped()) break;
+          onProgress({
+            producedCount,
+            targetCount: target,
+            nextDers: plan.ders,
+            nextKonu: plan.konu,
+            subStatus: `Üretilen: ${producedCount} / ${target} • Sonraki tura ${rem} sn...`
+          });
+          await waitFn(1000);
+        }
+      }
+
+      if (isStopped()) {
+        return {
+          status: 'stopped',
+          producedCount,
+          duplicateTotal,
+          message: `Maraton durduruldu — toplam ${producedCount} yeni soru güvenle kaydedildi.`
+        };
+      }
+      return {
+        status: 'completed',
+        producedCount,
+        duplicateTotal,
+        message: `Maraton tamamlandı — toplam ${producedCount} yeni soru havuza kaydedildi.`
+      };
+    }
+
+    function updateMarathonProgressUI({ producedCount = 0, targetCount = 150, nextDers = '', nextKonu = '', subStatus = '' }) {
+      const pct = Math.min(100, Math.round((producedCount / Math.max(1, targetCount)) * 100));
+      const statusEl = document.getElementById('marathonStatusText');
+      const pctEl = document.getElementById('marathonPercentText');
+      const barEl = document.getElementById('marathonProgressBar');
+      const subEl = document.getElementById('marathonSubStatus');
+      if (statusEl) {
+        const nextTxt = nextDers ? ` • Sıradaki: ${nextDers}${nextKonu ? ` — ${nextKonu}` : ''}` : '';
+        statusEl.textContent = `Üretilen: ${producedCount} / ${targetCount}${nextTxt}`;
+      }
+      if (pctEl) pctEl.textContent = `%${pct}`;
+      if (barEl) barEl.style.width = `${pct}%`;
+      if (subEl && subStatus) subEl.textContent = subStatus;
+    }
+
+    async function startQuestionMarathon() {
+      if (marathonState.running) return;
+      const apiKey = getGeminiApiKey();
+      if (!apiKey) {
+        showToast('Maraton başlatmak için önce Gemini API anahtarını kaydet.', 'info');
+        closeAiGenModal();
+        setActiveView('settings');
+        setTimeout(() => { document.getElementById('geminiApiKeyInput')?.focus(); }, 100);
+        return;
+      }
+
+      const targetCount = Number(document.getElementById('marathonTargetCount')?.value) || 150;
+      const subjectScope = document.getElementById('marathonSubjectScope')?.value || 'all';
+      const delaySec = Number(document.getElementById('marathonDelaySec')?.value) || 45;
+      const includeVisuals = !!document.getElementById('marathonIncludeVisuals')?.checked;
+      const model = getGeminiModel();
+
+      marathonState.running = true;
+      marathonState.stopRequested = false;
+
+      const startBtn = document.getElementById('marathonStartBtn');
+      const stopBtn = document.getElementById('marathonStopBtn');
+      if (startBtn) startBtn.classList.add('hidden');
+      if (stopBtn) stopBtn.classList.remove('hidden');
+
+      try {
+        if (navigator?.wakeLock?.request) {
+          marathonState.wakeLock = await navigator.wakeLock.request('screen');
+        }
+      } catch (e) {
+        marathonState.wakeLock = null;
+      }
+
+      try {
+        const res = await runQuestionMarathon(
+          { targetCount, subjectScope, delaySec, includeVisuals, apiKey, model },
+          {
+            getPool: () => questions,
+            onSaveRound: async (batch) => {
+              const cleanToSave = [];
+              for (const q of batch) {
+                const tempUrl = q._tempImageDataUrl;
+                delete q._tempImageDataUrl;
+                if (tempUrl && q.has_gorsel) {
+                  await saveQuestionImage(q.id, tempUrl);
+                }
+                cleanToSave.push(q);
+              }
+              questions.push(...cleanToSave);
+              saveJSON(STORAGE_KEYS.questions, questions);
+              renderSettings();
+              renderHome();
+            },
+            onProgress: (info) => updateMarathonProgressUI(info),
+            isStopped: () => marathonState.stopRequested
+          }
+        );
+
+        updateMarathonProgressUI({
+          producedCount: res.producedCount,
+          targetCount,
+          subStatus: res.message
+        });
+        showToast(res.message, res.status === 'completed' ? 'success' : (res.status === 'auth_error' ? 'error' : 'info'));
+      } finally {
+        marathonState.running = false;
+        marathonState.stopRequested = false;
+        if (marathonState.wakeLock) {
+          try { await marathonState.wakeLock.release(); } catch (e) {}
+          marathonState.wakeLock = null;
+        }
+        if (startBtn) startBtn.classList.remove('hidden');
+        if (stopBtn) stopBtn.classList.add('hidden');
+      }
+    }
+
+    function stopQuestionMarathon() {
+      if (!marathonState.running) return;
+      marathonState.stopRequested = true;
+      const subEl = document.getElementById('marathonSubStatus');
+      if (subEl) subEl.textContent = 'Durdurma isteği alındı, mevcut işlem güvenle sonlandırılıyor...';
     }
 
     // --- PAST EXAMS (ÇIKMIŞ SORULAR) & FULL-BOOKLET AUTO PDF IMPORTER (v9) ---
@@ -6866,7 +7444,13 @@ ${extractedText}`;
         testGeminiConnection(e.currentTarget);
       });
       document.getElementById('settingsOpenAiGenBtn').addEventListener('click', () => openAiGenModal());
-      document.getElementById('homeAiGenBtn').addEventListener('click', () => openAiGenModal());
+      document.getElementById('homeAiGenBtn').addEventListener('click', () => openAiGenModal({ tab: 'single' }));
+      document.getElementById('homeMarathonBtn').addEventListener('click', () => openAiGenModal({ tab: 'marathon' }));
+      document.getElementById('aiGenTabSingle').addEventListener('click', () => switchAiGenTab('single'));
+      document.getElementById('aiGenTabMarathon').addEventListener('click', () => switchAiGenTab('marathon'));
+      document.getElementById('marathonStartBtn').addEventListener('click', startQuestionMarathon);
+      document.getElementById('marathonStopBtn').addEventListener('click', stopQuestionMarathon);
+      document.getElementById('marathonCloseBtn').addEventListener('click', closeAiGenModal);
       document.getElementById('aiGenDers').addEventListener('change', updateAiGenRefBadge);
       document.getElementById('aiGenKonu').addEventListener('input', updateAiGenRefBadge);
       document.getElementById('aiGenCancelBtn').addEventListener('click', closeAiGenModal);

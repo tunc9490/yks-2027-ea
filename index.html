@@ -4861,16 +4861,31 @@
       return validated;
     }
 
-    async function callGeminiGenerateContent(apiKey, model, payload) {
+    async function callGeminiGenerateContent(apiKey, model, payload, { timeoutMs = 45000 } = {}) {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey
-        },
-        body: JSON.stringify(payload)
-      });
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+      let res;
+      try {
+        res = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey
+          },
+          body: JSON.stringify(payload),
+          signal: controller.signal
+        });
+      } catch (err) {
+        if (err?.name === 'AbortError') {
+          const timeoutErr = new Error('Gemini API isteği zaman aşımına uğradı (timeout).');
+          timeoutErr.name = 'AbortError';
+          throw timeoutErr;
+        }
+        throw err;
+      } finally {
+        clearTimeout(timeoutId);
+      }
       let data = null;
       try { data = await res.json(); } catch (e) {}
       if (!res.ok) {
@@ -5165,9 +5180,21 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
 
     function isRetryableGeminiError(err) {
       const st = Number(err?.status || 0);
+      if (st === 401 || st === 403) return false;
       if ([429, 500, 502, 503, 504].includes(st)) return true;
+      if (err?.name === 'AbortError' || err?.name === 'SyntaxError') return true;
       const msg = String(err?.message || '');
-      return /429|500|502|503|504|high demand|overloaded|temporarily unavailable|unavailable|quota|rate|hız sınırı|kota/i.test(msg);
+      return /429|500|502|503|504|high demand|overloaded|temporarily unavailable|unavailable|quota|rate|hız sınırı|kota|boş yanıt|bos yanit|empty|json|unexpected token|unexpected end|timeout|zaman aşım|zaman asim|aborterror|failed to fetch|networkerror|network/i.test(msg);
+    }
+
+    function describeRetryReason(err) {
+      const msg = String(err?.message || '');
+      if (/boş yanıt|bos yanit|empty/i.test(msg)) return 'boş yanıt verdi';
+      if (err?.name === 'AbortError' || /timeout|zaman aşım|zaman asim|aborterror/i.test(msg)) return 'zaman aşımına uğradı';
+      if (err?.name === 'SyntaxError' || /json|unexpected token|unexpected end/i.test(msg)) return 'bozuk JSON döndürdü';
+      if (Number(err?.status) === 429) return 'hız sınırına takıldı (429)';
+      if (Number(err?.status) === 503) return 'sunucu yoğun (503)';
+      return `geçici hata (${err?.status || 'bağlantı'})`;
     }
 
     function getFallbackFreeModel(model) {
@@ -5180,13 +5207,26 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
       apiKey,
       model,
       payload,
+      chunkLabel = '',
+      parseFn = null,
       onStatus = () => {},
       waitFn = sleepMs,
       callFn = callGeminiGenerateContent,
       isAborted = () => false
     }) {
-      const retryDelays = [4000, 8000];
+      const retryDelays = [3000, 6000];
+      const prefix = chunkLabel ? `${chunkLabel} ` : '';
       let lastErr = null;
+
+      const executeAttempt = async (targetModel) => {
+        const rawText = await callFn(apiKey, targetModel, payload);
+        if (!rawText || !String(rawText).trim()) {
+          throw new Error('Gemini API boş yanıt döndürdü.');
+        }
+        const parsed = typeof parseFn === 'function' ? parseFn(rawText) : null;
+        return { rawText, parsed, usedModel: targetModel };
+      };
+
       for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
         if (isAborted()) {
           const abortErr = new Error('USER_ABORTED');
@@ -5194,14 +5234,13 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
           throw abortErr;
         }
         try {
-          const rawText = await callFn(apiKey, model, payload);
-          return { rawText, usedModel: model };
+          return await executeAttempt(model);
         } catch (err) {
           lastErr = err;
           if (!isRetryableGeminiError(err)) throw err;
           if (attempt < retryDelays.length) {
             const delay = retryDelays[attempt];
-            onStatus(`Sunucu yoğun (${err.status || 'geçici'}), ${delay / 1000} sn sonra tekrar deneniyor...`);
+            onStatus(`${prefix}${describeRetryReason(err)}, ${delay / 1000} sn sonra tekrar deneniyor...`);
             await waitFn(delay);
           }
         }
@@ -5214,9 +5253,8 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
       }
 
       const fallbackModel = getFallbackFreeModel(model);
-      onStatus(`${model} yoğun — yedek model (${fallbackModel}) ile deneniyor...`);
-      const rawText = await callFn(apiKey, fallbackModel, payload);
-      return { rawText, usedModel: fallbackModel };
+      onStatus(`${prefix}${describeRetryReason(lastErr)} — yedek model (${fallbackModel}) ile tekrar deneniyor...`);
+      return await executeAttempt(fallbackModel);
     }
 
     const VISUAL_CUE_KEYWORDS = [
@@ -5502,29 +5540,29 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
       renderPageFn = renderPdfPageToCanvas
     }) {
       const chunks = job.chunks || [];
-      for (let i = job.nextChunkIndex; i < chunks.length; i++) {
-        if (isAborted()) {
-          return { completed: false, stopped: true, error: null };
-        }
-        const chunk = chunks[i];
-        const pct = 10 + Math.round((i / chunks.length) * 85);
-        const hasRasterizedInChunk = chunk.pages.some(p => p.isRasterizedPage);
-        const isMultimodal = !!(job.pdfDoc && (job.isScanned || hasRasterizedInChunk || (job.includeVisuals && chunk.pages.some(p => p.hasVisual))));
-        onStatus(pct, `Paket ${i + 1}/${chunks.length} işleniyor (Sayfa ${chunk.startPage}–${chunk.endPage}${isMultimodal ? ' • Görselli' : ''})...`);
-        const chunkText = chunk.pages.map(p => `--- SAYFA ${p.pageNum} ---\n${p.text || '(taranmış sayfa görseli)'}`).join('\n\n');
-        const keyForChunk = job.manualAnswerKey || getRelevantAnswerKeySlice(job.autoKeyText || '', chunk.category);
+      job.skippedFailedPages = Array.isArray(job.skippedFailedPages) ? job.skippedFailedPages : [];
+
+      const runSlice = async (pagesSlice, category, label, pct, chunkIdx, suffix = '') => {
+        const hasRasterizedInSlice = pagesSlice.some(p => p.isRasterizedPage);
+        const isMultimodal = !!(job.pdfDoc && (job.isScanned || hasRasterizedInSlice || (job.includeVisuals && pagesSlice.some(p => p.hasVisual))));
+        const chunkText = pagesSlice.map(p => `--- SAYFA ${p.pageNum} ---\n${p.text || '(taranmış sayfa görseli)'}`).join('\n\n');
+        const keyForChunk = job.manualAnswerKey || getRelevantAnswerKeySlice(job.autoKeyText || '', category);
         const prompt = buildPastExamPdfPrompt(chunkText, job.examLabel, keyForChunk, {
           skipParagraphs: job.skipParagraphs,
           includeVisuals: job.includeVisuals,
           isScanned: job.isScanned,
-          isRasterized: hasRasterizedInChunk
+          isRasterized: hasRasterizedInSlice
         });
 
         const parts = [{ text: prompt }];
         const canvasByPage = new Map();
         if (isMultimodal) {
-          for (const pg of chunk.pages) {
-            if (isAborted()) return { completed: false, stopped: true, error: null };
+          for (const pg of pagesSlice) {
+            if (isAborted()) {
+              const abortErr = new Error('USER_ABORTED');
+              abortErr.aborted = true;
+              throw abortErr;
+            }
             const rendered = await renderPageFn(job.pdfDoc, pg.pageNum, 1.5);
             if (rendered?.canvas) canvasByPage.set(pg.pageNum, rendered.canvas);
             if (rendered?.base64) {
@@ -5534,65 +5572,122 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
           }
         }
 
-        try {
-          const { rawText } = await callGeminiChunkWithResilience({
-            apiKey,
-            model,
-            payload: {
-              contents: [{ role: 'user', parts }],
-              generationConfig: { responseMimeType: 'application/json', temperature: 0.2 }
-            },
-            onStatus: (msg) => onStatus(pct, msg),
-            waitFn,
-            callFn,
-            isAborted
-          });
+        const { parsed } = await callGeminiChunkWithResilience({
+          apiKey,
+          model,
+          chunkLabel: label,
+          payload: {
+            contents: [{ role: 'user', parts }],
+            generationConfig: { responseMimeType: 'application/json', temperature: 0.2 }
+          },
+          parseFn: (raw) => validatePastExamPdfPayload(raw, job.examLabel),
+          onStatus: (msg) => onStatus(pct, msg),
+          waitFn,
+          callFn,
+          isAborted
+        });
 
-          if (rawText) {
-            const { questions: chunkQs, skippedVisualCount } = validatePastExamPdfPayload(rawText, job.examLabel);
-            job.totalSkippedVisual = (job.totalSkippedVisual || 0) + skippedVisualCount;
-            const enriched = chunkQs.map((q, qIdx) => {
-              const outQ = { ...q, id: `cikmis_${Date.now()}_${i}_${qIdx}` };
-              if (outQ._visualType && outQ._visualPage && outQ._visualBbox) {
-                const targetPageObj = chunk.pages.find(p => p.pageNum === Number(outQ._visualPage)) || (chunk.pages.length === 1 ? chunk.pages[0] : null);
-                const pageNum = targetPageObj?.pageNum || Number(outQ._visualPage);
-                const targetCanvas = canvasByPage.get(pageNum);
-                const guard = shouldRejectTextHeavyVisualBbox(
-                  outQ._visualBbox,
-                  outQ._visualType,
-                  targetPageObj?.textLinesMeta,
-                  { isRasterizedPage: !!(targetPageObj?.isRasterizedPage || job.isScanned) }
-                );
-                if (!guard.reject && guard.bbox && targetCanvas) {
-                  const croppedUrl = cropCanvasByVisualBbox(targetCanvas, guard.bbox, 720);
-                  if (croppedUrl) {
-                    outQ.has_gorsel = true;
-                    outQ._tempImageDataUrl = croppedUrl;
-                  }
-                }
+        const chunkQs = parsed?.questions || [];
+        const skippedVisualCount = parsed?.skippedVisualCount || 0;
+        const enriched = chunkQs.map((q, qIdx) => {
+          const outQ = { ...q, id: `cikmis_${Date.now()}_${chunkIdx}${suffix}_${qIdx}` };
+          if (outQ._visualType && outQ._visualPage && outQ._visualBbox) {
+            const targetPageObj = pagesSlice.find(p => p.pageNum === Number(outQ._visualPage)) || (pagesSlice.length === 1 ? pagesSlice[0] : null);
+            const pageNum = targetPageObj?.pageNum || Number(outQ._visualPage);
+            const targetCanvas = canvasByPage.get(pageNum);
+            const guard = shouldRejectTextHeavyVisualBbox(
+              outQ._visualBbox,
+              outQ._visualType,
+              targetPageObj?.textLinesMeta,
+              { isRasterizedPage: !!(targetPageObj?.isRasterizedPage || job.isScanned) }
+            );
+            if (!guard.reject && guard.bbox && targetCanvas) {
+              const croppedUrl = cropCanvasByVisualBbox(targetCanvas, guard.bbox, 720);
+              if (croppedUrl) {
+                outQ.has_gorsel = true;
+                outQ._tempImageDataUrl = croppedUrl;
               }
-              delete outQ._visualType;
-              delete outQ._visualPage;
-              delete outQ._visualBbox;
-              return outQ;
-            });
-            job.collected.push(...enriched);
+            }
           }
-          job.nextChunkIndex = i + 1;
-          onChunkDone(job, i, chunks.length);
-          onStatus(10 + Math.round(((i + 1) / chunks.length) * 85), `Paket ${i + 1}/${chunks.length} tamamlandı (${job.collected.length} soru bulundu).`);
+          delete outQ._visualType;
+          delete outQ._visualPage;
+          delete outQ._visualBbox;
+          return outQ;
+        });
+        return { enriched, skippedVisualCount };
+      };
 
-          if (i < chunks.length - 1 && !isAborted()) {
-            await waitFn(1500);
-          }
+      for (let i = job.nextChunkIndex; i < chunks.length; i++) {
+        if (isAborted()) {
+          return { completed: false, stopped: true, error: null };
+        }
+        const chunk = chunks[i];
+        const pct = 10 + Math.round((i / chunks.length) * 85);
+        const label = `Paket ${i + 1}/${chunks.length}`;
+        const hasRasterizedInChunk = chunk.pages.some(p => p.isRasterizedPage);
+        const isMultimodal = !!(job.pdfDoc && (job.isScanned || hasRasterizedInChunk || (job.includeVisuals && chunk.pages.some(p => p.hasVisual))));
+        const rangeText = chunk.startPage === chunk.endPage ? `Sayfa ${chunk.startPage}` : `Sayfa ${chunk.startPage}–${chunk.endPage}`;
+        onStatus(pct, `${label} işleniyor (${rangeText}${isMultimodal ? ' • Görselli' : ''})...`);
+
+        try {
+          const { enriched, skippedVisualCount } = await runSlice(chunk.pages, chunk.category, label, pct, i);
+          job.totalSkippedVisual = (job.totalSkippedVisual || 0) + skippedVisualCount;
+          job.collected.push(...enriched);
         } catch (err) {
           if (err?.aborted) {
             return { completed: false, stopped: true, error: null };
           }
-          return { completed: false, stopped: false, error: err };
+          if (err?.status === 401 || err?.status === 403) {
+            return { completed: false, stopped: false, error: err };
+          }
+
+          if (chunk.pages.length > 1) {
+            onStatus(pct, `${label} başarısız oldu — sayfalar tek tek kurtarılıyor...`);
+            for (let pIdx = 0; pIdx < chunk.pages.length; pIdx++) {
+              if (isAborted()) {
+                return { completed: false, stopped: true, error: null };
+              }
+              const pg = chunk.pages[pIdx];
+              const subLabel = `Sayfa ${pg.pageNum}`;
+              try {
+                const { enriched, skippedVisualCount } = await runSlice([pg], chunk.category, subLabel, pct, i, `_p${pg.pageNum}`);
+                job.totalSkippedVisual = (job.totalSkippedVisual || 0) + skippedVisualCount;
+                job.collected.push(...enriched);
+                onStatus(pct, `${subLabel} tekil taramayla kurtarıldı (${enriched.length} soru).`);
+              } catch (subErr) {
+                if (subErr?.aborted) {
+                  return { completed: false, stopped: true, error: null };
+                }
+                if (subErr?.status === 401 || subErr?.status === 403) {
+                  return { completed: false, stopped: false, error: subErr };
+                }
+                if (!job.skippedFailedPages.includes(pg.pageNum)) {
+                  job.skippedFailedPages.push(pg.pageNum);
+                }
+                onStatus(pct, `${subLabel} okunamadı, atlanıp devam ediliyor...`);
+              }
+              if (pIdx < chunk.pages.length - 1 && !isAborted()) {
+                await waitFn(800);
+              }
+            }
+          } else {
+            const pgNum = chunk.pages[0]?.pageNum;
+            if (pgNum !== undefined && !job.skippedFailedPages.includes(pgNum)) {
+              job.skippedFailedPages.push(pgNum);
+            }
+            onStatus(pct, `Sayfa ${pgNum} okunamadı, atlanıp sonraki pakete geçiliyor...`);
+          }
+        }
+
+        job.nextChunkIndex = i + 1;
+        onChunkDone(job, i, chunks.length);
+        onStatus(10 + Math.round(((i + 1) / chunks.length) * 85), `${label} tamamlandı (${job.collected.length} soru bulundu).`);
+
+        if (i < chunks.length - 1 && !isAborted()) {
+          await waitFn(1500);
         }
       }
-      return { completed: true, stopped: false, error: null };
+      return { completed: true, stopped: false, error: null, skippedFailedPages: [...job.skippedFailedPages] };
     }
 
     function updatePastPdfResumeUI() {
@@ -6184,7 +6279,8 @@ ${extractedText}`;
             chunks,
             nextChunkIndex: 0,
             collected: [],
-            totalSkippedVisual: 0
+            totalSkippedVisual: 0,
+            skippedFailedPages: []
           };
         }
 
@@ -6206,20 +6302,26 @@ ${extractedText}`;
         renderPastPdfPreview(job.totalSkippedVisual, duplicateCount);
 
         if (result.completed) {
+          const failedPages = Array.isArray(job.skippedFailedPages) ? job.skippedFailedPages : [];
+          const failedNote = failedPages.length > 0
+            ? ` (Sayfa ${failedPages.join(', ')} okunamadı, dilersen manuel ekleyebilirsin)`
+            : '';
           pendingPdfJob = null;
-          setPastPdfProgress(100, `Tamamlandı — ${unique.length} yeni soru önizlemeye hazır.`);
+          setPastPdfProgress(100, `Tamamlandı: ${unique.length} soru çıkarıldı${failedNote}`);
           if (unique.length === 0) {
-            const msg = duplicateCount > 0
-              ? `Tüm sorular (${duplicateCount} adet) zaten havuzda mevcut.`
-              : (job.totalSkippedVisual > 0
-                ? `${job.totalSkippedVisual} görselli/kapsam dışı soru atlandı; yeni metin tabanlı EA sorusu bulunamadı.`
-                : 'Seçilen sayfalardan uygun EA sorusu çıkarılamadı.');
+            const msg = failedPages.length > 0
+              ? `Tamamlandı: 0 soru çıkarıldı${failedNote}`
+              : (duplicateCount > 0
+                ? `Tüm sorular (${duplicateCount} adet) zaten havuzda mevcut.`
+                : (job.totalSkippedVisual > 0
+                  ? `${job.totalSkippedVisual} görselli/kapsam dışı soru atlandı; yeni metin tabanlı EA sorusu bulunamadı.`
+                  : 'Seçilen sayfalardan uygun EA sorusu çıkarılamadı.'));
             if (statusEl) statusEl.textContent = msg;
             showToast(msg, 'info');
           } else {
-            const msg = `${unique.length} yeni çıkmış soru önizlemeye hazır${job.totalSkippedVisual > 0 ? ` (${job.totalSkippedVisual} görselli atlandı)` : ''}${duplicateCount > 0 ? ` (${duplicateCount} mükerrer elendi)` : ''}.`;
+            const msg = `Tamamlandı: ${unique.length} soru çıkarıldı${job.totalSkippedVisual > 0 ? ` (${job.totalSkippedVisual} görselli atlandı)` : ''}${duplicateCount > 0 ? ` (${duplicateCount} mükerrer elendi)` : ''}${failedNote}.`;
             if (statusEl) statusEl.textContent = msg;
-            showToast(msg, 'success');
+            showToast(msg, failedPages.length > 0 ? 'info' : 'success');
           }
         } else if (result.stopped) {
           const msg = `Durduruldu (${job.nextChunkIndex}/${job.chunks.length} paket tamamlandı, ${unique.length} soru korundu).`;

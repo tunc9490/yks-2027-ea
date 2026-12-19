@@ -5142,9 +5142,20 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
       if (!skipParagraphs) return { filteredPages: eaPages || [], skippedParagraphPages: 0 };
       const filteredPages = [];
       let skippedParagraphPages = 0;
+      const multiPassageRx = /\d+\s*[-–]\s*\d+\.?\s*SORULARI\s+ASAGIDAKI\s+PARCAYA\s+GORE/;
       for (const p of eaPages || []) {
-        if (p.category === 'ea_turkce' && !hasTurkceGrammarKeywords(p.text)) {
-          skippedParagraphPages++;
+        if (p.category === 'ea_turkce') {
+          if (p.isRasterizedPage === true) {
+            if (multiPassageRx.test(normalizeTrUpper(p.text || ''))) {
+              skippedParagraphPages++;
+            } else {
+              filteredPages.push(p);
+            }
+          } else if (!hasTurkceGrammarKeywords(p.text)) {
+            skippedParagraphPages++;
+          } else {
+            filteredPages.push(p);
+          }
         } else {
           filteredPages.push(p);
         }
@@ -5223,6 +5234,29 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
       if (!Array.isArray(readPages) || readPages.length === 0) return false;
       const totalChars = readPages.reduce((sum, p) => sum + String(p?.text || '').replace(/\s+/g, '').length, 0);
       return (totalChars / readPages.length) < 60;
+    }
+
+    function isRasterizedQuestionPage(pageText) {
+      const raw = String(pageText || '');
+      if (!raw.trim()) return true;
+      let norm = normalizeTrUpper(raw);
+      norm = norm
+        .replace(/202\d\s*[-–]?\s*(?:MSU|TYT|AYT)\s*\/\s*[A-Z0-9-]+/g, ' ')
+        .replace(/TURK\s+DILI\s+VE\s+EDEBIYATI(?:\s*[-–]\s*SOSYAL\s+BILIMLER\s*[-–]?\s*1)?\s*TESTI?/g, ' ')
+        .replace(/TURKCE\s+TESTI/g, ' ')
+        .replace(/SOSYAL\s+BILIMLER\s+TESTI/g, ' ')
+        .replace(/BU\s+TESTTE[^.\n]*SORU\s+VARDIR\.?/g, ' ')
+        .replace(/CEVAPLARINIZI[^.\n]*ISARETLEYINIZ\.?/g, ' ')
+        .replace(/DIGER\s+SAYFAYA\s+GECINIZ\.?/g, ' ')
+        .replace(/TESTI\s+BITTI\.?/g, ' ')
+        .replace(/TESTINE\s+GECINIZ\.?/g, ' ')
+        .replace(/(?:\d+\s*[-–]\s*\d+\.?\s*)?SORULARI\s+ASAGIDAKI\s+PARCAYA\s+GORE\s+CEVAPLAYINIZ\.?/g, ' ')
+        .replace(/DIN\s+KULTURU\s+VE\s+AHLAK\s+BILGISI[^.\n]*CEVAPLAYACAKTIR\.?/g, ' ')
+        .replace(/(?:^|\s)\d{1,3}(?=\s|$)/g, ' ')
+        .replace(/[.,;:!?()[\]{}"'`\-–—_/\\]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return norm.length < 120;
     }
 
     function extractSamplePageHeaders(readPages, limit = 5) {
@@ -5304,9 +5338,24 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
         .trim();
     }
 
-    function shouldRejectTextHeavyVisualBbox(bbox, visualType, textLinesMeta) {
+    function shouldRejectTextHeavyVisualBbox(bbox, visualType, textLinesMeta, opts = {}) {
+      if (!normalizeVisualType(visualType)) {
+        return { reject: true, reason: 'invalid_visual_type', bbox: null };
+      }
       const clean = normalizeVisualBbox(bbox);
       if (!clean) return { reject: true, reason: 'invalid_bbox', bbox: null };
+
+      if (opts && opts.isRasterizedPage === true) {
+        const [ymin, xmin, ymax, xmax] = clean;
+        if (ymax - ymin > 450) {
+          return { reject: true, reason: 'too_tall_rasterized', bbox: null };
+        }
+        if (ymax - ymin < 60 || xmax - xmin < 40) {
+          return { reject: true, reason: 'too_small_rasterized', bbox: null };
+        }
+        return { reject: false, reason: null, bbox: clean };
+      }
+
       if (!Array.isArray(textLinesMeta) || textLinesMeta.length === 0) {
         return { reject: false, reason: null, bbox: clean };
       }
@@ -5459,14 +5508,16 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
         }
         const chunk = chunks[i];
         const pct = 10 + Math.round((i / chunks.length) * 85);
-        const isMultimodal = !!(job.pdfDoc && (job.isScanned || (job.includeVisuals && chunk.pages.some(p => p.hasVisual))));
+        const hasRasterizedInChunk = chunk.pages.some(p => p.isRasterizedPage);
+        const isMultimodal = !!(job.pdfDoc && (job.isScanned || hasRasterizedInChunk || (job.includeVisuals && chunk.pages.some(p => p.hasVisual))));
         onStatus(pct, `Paket ${i + 1}/${chunks.length} işleniyor (Sayfa ${chunk.startPage}–${chunk.endPage}${isMultimodal ? ' • Görselli' : ''})...`);
         const chunkText = chunk.pages.map(p => `--- SAYFA ${p.pageNum} ---\n${p.text || '(taranmış sayfa görseli)'}`).join('\n\n');
         const keyForChunk = job.manualAnswerKey || getRelevantAnswerKeySlice(job.autoKeyText || '', chunk.category);
         const prompt = buildPastExamPdfPrompt(chunkText, job.examLabel, keyForChunk, {
           skipParagraphs: job.skipParagraphs,
           includeVisuals: job.includeVisuals,
-          isScanned: job.isScanned
+          isScanned: job.isScanned,
+          isRasterized: hasRasterizedInChunk
         });
 
         const parts = [{ text: prompt }];
@@ -5506,7 +5557,12 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
                 const targetPageObj = chunk.pages.find(p => p.pageNum === Number(outQ._visualPage)) || (chunk.pages.length === 1 ? chunk.pages[0] : null);
                 const pageNum = targetPageObj?.pageNum || Number(outQ._visualPage);
                 const targetCanvas = canvasByPage.get(pageNum);
-                const guard = shouldRejectTextHeavyVisualBbox(outQ._visualBbox, outQ._visualType, targetPageObj?.textLinesMeta);
+                const guard = shouldRejectTextHeavyVisualBbox(
+                  outQ._visualBbox,
+                  outQ._visualType,
+                  targetPageObj?.textLinesMeta,
+                  { isRasterizedPage: !!(targetPageObj?.isRasterizedPage || job.isScanned) }
+                );
                 if (!guard.reject && guard.bbox && targetCanvas) {
                   const croppedUrl = cropCanvasByVisualBbox(targetCanvas, guard.bbox, 720);
                   if (croppedUrl) {
@@ -5569,7 +5625,7 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
       const norm = normalizeTrUpper(pageText || '');
       if (!norm) return false;
       if (/\bCEVAP ANAHTARI\b/.test(norm)) return true;
-      const pairs = norm.match(/\b\d{1,2}\s*[.)\-:]\s*[A-E]\b/g) || [];
+      const pairs = norm.match(/(?:^|\s)(?:[1-9]|[1-3]\d|40)\s*[.)\-:]?\s*[A-E](?=\s|$|[.,;])/g) || [];
       return pairs.length >= 15;
     }
 
@@ -5611,7 +5667,7 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
       const slice = [lines[startIdx]];
       for (let i = startIdx + 1; i < lines.length; i++) {
         const u = normLines[i];
-        if (stopRx.test(u) && !targetRx.test(u) && !/\b\d{1,2}\s*[.)\-:]\s*[A-E]\b/.test(u)) break;
+        if (stopRx.test(u) && !targetRx.test(u) && !/\b(?:[1-9]|[1-3]\d|40)\s*[.)\-:]?\s*[A-E]\b/.test(u)) break;
         slice.push(lines[i]);
       }
       const result = slice.join('\n').trim();
@@ -5658,7 +5714,7 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
       const chunks = [];
       let current = null;
       for (const p of eaPages || []) {
-        const isVis = !!(p.hasVisual || p.category === 'ea_scanned');
+        const isVis = !!(p.hasVisual || p.isRasterizedPage || p.category === 'ea_scanned');
         const maxSize = isVis ? Math.max(1, Number(visualSize) || 2) : Math.max(1, Number(defaultSize) || 4);
         if (!current || current.category !== p.category || current.isVisualChunk !== isVis || current.pages.length >= maxSize) {
           current = { category: p.category, isVisualChunk: isVis, pages: [p], startPage: p.pageNum, endPage: p.pageNum };
@@ -5700,7 +5756,7 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
       const paraNote = opts.skipParagraphs
         ? '\n- ÖNEMLİ FİLTRE: TYT/MSÜ Türkçe testindeki uzun okuduğunu anlama / paragraf / ana düşünce / cümlede anlam sorularını ATLA; yalnızca DİL BİLGİSİ sorularını (Yazım Kuralları, Noktalama İşaretleri, Ses Olayları, Sözcükte Yapı, Sözcük Türleri, Cümlenin Ögeleri, Fiilimsiler, Anlatım Bozukluğu vb.) ve Sosyal / Edebiyat / Tarih-1 / Coğrafya-1 sorularını al.\n'
         : '';
-      const visualActive = !!(opts.includeVisuals || opts.isScanned);
+      const visualActive = !!(opts.includeVisuals || opts.isScanned || opts.isRasterized);
       const visualRule = visualActive
         ? `1. Her soruyu yalnızca şu 5 dersten birine ata: "AYT Edebiyat", "AYT Tarih-1", "AYT Coğrafya-1", "TYT Dil Bilgisi", "TYT Sosyal". (Sayısal/Matematik/Fen sorularını atla. Harita, grafik, tablo veya şekil içeren EA sorularını ekli sayfa görsellerine bakarak eksiksiz çıkar.)
 - SIKI GÖRSEL KURALI ("visual_type" + "visual_bbox"):
@@ -5708,7 +5764,7 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
   * Düz metin, paragraf, öncüllü (I, II, III) veya sadece yazılı sorularda KESİNLİKLE "visual_type": null, "visual_page": null, "visual_bbox": null döndür — soru metnini ASLA görsel sanıp kutulama!
   * Görsel içeren sorularda "visual_bbox": [ymin, xmin, ymax, xmax] (0–1000 normalize) **yalnızca** harita, grafik, tablo veya şeklin kendi sınırlarını sıkıca sarmalıdır; soru numarasını, soru metnini ("Aşağıdaki haritada..."), soru kökünü ("Buna göre...") ve **A) B) C) D) E) şıklarını ASLA içine almamalıdır**.`
         : `1. Her soruyu yalnızca şu 5 dersten birine ata: "AYT Edebiyat", "AYT Tarih-1", "AYT Coğrafya-1", "TYT Dil Bilgisi", "TYT Sosyal". (Eğer sayısal/fen sorusuysa veya harita, grafik, tablo, şekil, görsel gerektirdiği için metinden tek başına çözülemiyorsa o soruyu ATLA ve "skipped_visual_count" sayacını 1 artır.)`;
-      return `Sen YKS & MSÜ Eşit Ağırlık çıkmış soru ayrıştırıcısısın. Aşağıdaki "${examLabel}" PDF ${opts.isScanned ? 'görsellerinden' : 'metninden (ve ekli sayfa görsellerinden)'} çoktan seçmeli (A-E) soruları çıkar.${ansNote}
+      return `Sen YKS & MSÜ Eşit Ağırlık çıkmış soru ayrıştırıcısısın. Aşağıdaki "${examLabel}" PDF ${(opts.isScanned || opts.isRasterized) ? 'sayfa görsellerinden' : 'metninden (ve ekli sayfa görsellerinden)'} çoktan seçmeli (A-E) soruları çıkar.${ansNote}
 KURALLAR:
 ${visualRule}${paraNote}
 2. Her soru için MEB 2027 alt konusunu ("konu"), zorluk ("kolay" | "orta" | "zor") ve kısa açıklama ("aciklama") yaz.
@@ -6049,7 +6105,13 @@ ${extractedText}`;
             const lines = reconstructPdfLines(content.items);
             const textLinesMeta = extractNormalizedTextLines(content.items, vp1.width, vp1.height);
             const text = lines.join('\n');
-            readPages.push({ pageNum: p, text, textLinesMeta, hasVisual: hasVisualCueKeywords(text) });
+            readPages.push({
+              pageNum: p,
+              text,
+              textLinesMeta,
+              hasVisual: hasVisualCueKeywords(text),
+              isRasterizedPage: isRasterizedQuestionPage(text)
+            });
           }
 
           if (pastPdfAbortRequested) {
@@ -6057,7 +6119,11 @@ ${extractedText}`;
             return;
           }
 
-          const isScanned = isScannedPdfPages(readPages);
+          const hasClassifiableEaOrKey = readPages.some(p => {
+            const cat = classifyBookletPage(p.text, p.pageNum, totalPages);
+            return cat.startsWith('ea_') || cat === 'answer_key';
+          });
+          const isScanned = isScannedPdfPages(readPages) && !hasClassifiableEaOrKey;
           let autoKey = { keyPageNums: [], keyText: '' };
           let chunks = [];
 
@@ -6069,7 +6135,7 @@ ${extractedText}`;
             showToast(scanMsg, 'info');
           } else if (isManual) {
             const manualPages = readPages
-              .filter(p => p.text.trim().length > 0)
+              .filter(p => p.text.trim().length > 0 || p.isRasterizedPage)
               .map(p => ({ ...p, category: classifyBookletPage(p.text, p.pageNum, totalPages) }));
             chunks = chunkEaPages(manualPages, 4, 2);
           } else {
@@ -6091,12 +6157,14 @@ ${extractedText}`;
                 : 'Otomatik taramada metin tabanlı EA sayfası bulunamadı. Aşağıdaki sayfa başlıklarını kontrol edip manuel sayfa aralığı deneyebilirsin.');
             }
             const paraNote = skippedParagraphPages > 0 ? `, ${skippedParagraphPages} saf paragraf sayfası atlandı` : '';
-            const visPageCnt = filteredPages.filter(p => p.hasVisual).length;
+            const rasterCnt = filteredPages.filter(p => p.isRasterizedPage).length;
+            const rasterNote = rasterCnt > 0 ? ' (sorular görsel gömülü — multimodal okuma aktif)' : '';
+            const visPageCnt = filteredPages.filter(p => p.hasVisual && !p.isRasterizedPage).length;
             const visNote = includeVisuals && visPageCnt > 0 ? `, ${visPageCnt} görselli sayfa` : '';
             const keyNote = manualAnswerKey
               ? ', manuel cevap anahtarı kullanılıyor'
               : (autoKey.keyPageNums.length > 0 ? `, ${autoKey.keyPageNums.join(', ')}. sayfa cevap anahtarı bulundu` : '');
-            const summaryMsg = `${totalPages} sayfadan ${filteredPages.length} EA sayfası seçildi${visNote}${paraNote}${keyNote} — ${chunks.length} paket hâlinde işleniyor`;
+            const summaryMsg = `${totalPages} sayfadan ${filteredPages.length} EA sayfası seçildi${rasterNote}${visNote}${paraNote}${keyNote} — ${chunks.length} paket hâlinde işleniyor`;
             if (statusEl) statusEl.textContent = summaryMsg;
             showToast(summaryMsg, 'info');
           }

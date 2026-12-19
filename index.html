@@ -42,11 +42,29 @@
   </script>
   <style>
     html, body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+html { font-size: 16px; }
     body {
+      font-size: 15.5px;
+      line-height: 1.55;
       padding-top: env(safe-area-inset-top);
       padding-bottom: env(safe-area-inset-bottom);
       padding-left: env(safe-area-inset-left);
       padding-right: env(safe-area-inset-right);
+    }
+    .btn-touch { min-height: 46px; }
+    .v-slot:empty { display: none !important; }
+    body.sade-mod-active #view-home > :not([data-sade-keep="true"]) { display: none !important; }
+    body.sade-mod-active [data-sade-hide="true"] { display: none !important; }
+    body.sade-mod-active #sadeModToggleBtn {
+      background-color: #4f46e5;
+      color: #ffffff;
+      border-color: #4f46e5;
+    }
+    .mobile-bottom-nav {
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    }
+    @media (min-width: 768px) {
+      .nav-btn { min-height: 46px; }
     }
     .perspective { perspective: 1000px; }
     .flip-inner {
@@ -70,7 +88,7 @@
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200">
   <!-- Toast -->
-  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-sm rounded-xl px-4 py-3 text-sm font-medium shadow-lg transition-all"></div>
+  <div id="toast" class="fixed bottom-24 md:bottom-5 right-4 md:right-5 z-50 hidden max-w-sm rounded-xl px-4 py-3 text-sm font-medium shadow-lg transition-all"></div>
 
   <!-- In-page Confirm Modal -->
   <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
@@ -217,7 +235,7 @@
         <div>
           <div class="flex items-center gap-2">
             <span class="text-base font-extrabold tracking-tight text-slate-900 dark:text-white">YKS 2027 EA</span>
-            <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">Pro Koç v3</span>
+            <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">v16</span>
           </div>
           <p class="text-xs text-slate-500 dark:text-slate-400">Reklamsız • Çevrimdışı Hazır • Şık Bazlı Analiz</p>
         </div>
@@ -248,49 +266,112 @@
           <i data-lucide="download" class="h-3.5 w-3.5"></i>
           <span>Uygulamayı Yükle</span>
         </button>
-        <button id="themeToggleBtn" type="button" title="Temayı Değiştir" class="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+        <button id="sadeModToggleBtn" type="button" aria-pressed="false" title="Sade Mod (Odak Görünümü)" class="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-sm font-bold text-slate-700 hover:bg-slate-100 transition dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
+          <span>🧘 Sade Mod</span>
+        </button>
+        <button id="themeToggleBtn" type="button" title="Temayı Değiştir" class="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
           <i data-lucide="moon" class="h-4 w-4"></i>
         </button>
       </div>
     </header>
 
-<!-- Primary Nav -->
-    <nav class="mt-4 flex items-center gap-1.5 overflow-x-auto no-scrollbar rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      <button data-nav="home" type="button" class="nav-btn flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold transition">
-        <i data-lucide="layout-grid" class="h-4 w-4"></i>
-        <span>Ana Sayfa</span>
+    <!-- Primary Desktop Nav (5 Spacious Tabs) -->
+    <nav id="desktopMainNav" class="mt-4 hidden md:grid md:grid-cols-5 items-center gap-2 rounded-2xl border border-slate-200/80 bg-white p-2 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <button data-nav="home" type="button" class="nav-btn flex min-h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-bold transition">
+        <span>🏠 Ana Sayfa</span>
       </button>
-      <button data-nav="exam" type="button" class="nav-btn flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold transition">
-        <i data-lucide="timer" class="h-4 w-4"></i>
-        <span>Süreli Deneme</span>
+      <button data-nav="study" type="button" class="nav-btn flex min-h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-bold transition">
+        <span>📝 Çalış &amp; Çöz</span>
       </button>
-      <button data-nav="mistakes" type="button" class="nav-btn flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold transition">
-        <i data-lucide="book-x" class="h-4 w-4"></i>
-        <span>Yanlışlarım</span>
+      <button data-nav="analytics" type="button" class="nav-btn flex min-h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-bold transition">
+        <span>📊 Analiz &amp; Plan</span>
+      </button>
+      <button data-nav="errors" type="button" class="nav-btn flex min-h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-bold transition">
+        <span>📸 Hata Defteri</span>
         <span id="mistakesCountBadge" class="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">0</span>
       </button>
-      <button data-nav="flashcards" type="button" class="nav-btn flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold transition">
-        <i data-lucide="layers" class="h-4 w-4"></i>
-        <span>Hızlı Kartlar</span>
-      </button>
-      <button data-nav="schedule" type="button" class="nav-btn flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold transition">
-        <i data-lucide="calendar-days" class="h-4 w-4"></i>
-        <span>Program</span>
-      </button>
-      <button data-nav="analytics" type="button" class="nav-btn flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold transition">
-        <i data-lucide="bar-chart-3" class="h-4 w-4"></i>
-        <span>Analiz &amp; Hedef</span>
-      </button>
-      <button data-nav="settings" type="button" class="nav-btn flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold transition">
-        <i data-lucide="settings" class="h-4 w-4"></i>
-        <span>Soru Yönetimi</span>
+      <button data-nav="settings" type="button" class="nav-btn flex min-h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-bold transition">
+        <span>⚙️ Ayarlar &amp; Bulut</span>
       </button>
     </nav>
 
-    <!-- Main View Container -->
-    <main class="mt-5 flex-1 pb-8">
-      <!-- HOME VIEW -->
+    <!-- Main View Container (5-Tab Architecture) -->
+    <main class="mt-5 flex-1 pb-28 md:pb-10">
+      <!-- TAB 1: HOME (🏠 Ana Sayfa) -->
       <section id="view-home" class="view-section fade-up space-y-5">
+        <!-- Quick 5-Question Focus Card (Always kept in Sade Mod) -->
+        <div id="quickFiveCard" data-sade-keep="true" class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-indigo-200/80 bg-white p-5 sm:p-6 shadow-sm dark:border-indigo-900/60 dark:bg-slate-900">
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">Güne Hızlı Başla</h2>
+              <span id="quickFiveMeta" class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">5 soruluk odak turu</span>
+            </div>
+            <p class="text-[15px] text-slate-600 dark:text-slate-300">Tek tıkla mevcut havuzundan 5 soru aç, şık analizleriyle hızlıca tekrar yap.</p>
+          </div>
+          <button id="quickFiveBtn" type="button" class="btn-touch inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-6 py-3 text-base font-extrabold text-white shadow-md hover:from-indigo-700 hover:to-violet-700 transition">
+            <span>⚡ Hızlı 5 Soru Başla</span>
+          </button>
+        </div>
+
+        <!-- Future v26 Motivation Slot (kept in Sade Mod when populated) -->
+        <div id="v26MotivationSlot" class="v-slot hidden" data-sade-keep="true"></div>
+
+        <div id="pastExamsSection" data-sade-keep="true" class="rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50/80 via-white to-orange-50/50 p-5 sm:p-6 shadow-sm dark:border-amber-900/50 dark:from-amber-950/25 dark:via-slate-900 dark:to-slate-900">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-base font-extrabold text-slate-900 dark:text-white">🏛️ Çıkmış Sorular</h2>
+                <span id="pastExamsSummary" class="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">Henüz çıkmış soru yüklenmedi</span>
+              </div>
+              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">ÖSYM çıkmış soru PDF'lerini yalnızca kendi tarayıcına (localStorage) aktar, yıl/ders/konu seçip çöz.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="pastPdfToggleBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3.5 py-2 text-xs font-bold text-amber-800 shadow-sm hover:bg-amber-50 transition dark:border-amber-700 dark:bg-slate-900 dark:text-amber-300 dark:hover:bg-amber-950/40">
+                <span>📄 PDF'ten Çıkmış Soru Yükle</span>
+              </button>
+              <button id="clearAllPoolHomeBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 transition dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70">
+                <span>🗑️ Tüm Soru Havuzunu Boşalt</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            <label class="block">
+              <span class="block text-[11px] font-bold text-slate-500 dark:text-slate-400">Sınav Filtresi</span>
+              <select id="pastExamFilter" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-800 focus:border-amber-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white">
+                <option value="all">Tümü</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="block text-[11px] font-bold text-slate-500 dark:text-slate-400">Ders Filtresi</span>
+              <select id="pastSubjectFilter" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-800 focus:border-amber-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white">
+                <option value="all">Tümü</option>
+                <option value="AYT Edebiyat">AYT Edebiyat</option>
+                <option value="AYT Tarih-1">AYT Tarih-1</option>
+                <option value="AYT Coğrafya-1">AYT Coğrafya-1</option>
+                <option value="TYT Dil Bilgisi">TYT Dil Bilgisi</option>
+                <option value="TYT Sosyal">TYT Sosyal</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="block text-[11px] font-bold text-slate-500 dark:text-slate-400">Konu Filtresi</span>
+              <select id="pastTopicFilter" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-800 focus:border-amber-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white">
+                <option value="all">Tümü</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <span id="pastFilteredCount" class="text-xs font-bold text-slate-600 dark:text-slate-300">Seçili filtrede 0 çıkmış soru</span>
+            <button id="pastSolveBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-amber-700 transition disabled:opacity-50 disabled:cursor-not-allowed">
+              <span>▶ Seçili Çıkmış Soruları Çöz</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Future v24 Pocket Summary Slot -->
+        <div id="v24CepOzetiSlot" class="v-slot hidden"></div>
+
         <!-- Hero Stats Row -->
         <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <div class="lg:col-span-2 rounded-2xl bg-gradient-to-br from-indigo-600 via-indigo-600 to-violet-700 p-6 text-white shadow-md">
@@ -440,160 +521,30 @@
             <button id="todayPlanStartBtn" type="button" class="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 transition">Bugünün Testini Başlat</button>
           </div>
         </div>
+      </section>
 
-        <!-- Past Exams (Çıkmış Sorular) & PDF Importer Section -->
-        <div id="pastExamsSection" class="rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50/80 via-white to-orange-50/50 p-5 shadow-sm dark:border-amber-900/50 dark:from-amber-950/25 dark:via-slate-900 dark:to-slate-900">
-          <div class="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <div class="flex flex-wrap items-center gap-2">
-                <h2 class="text-base font-extrabold text-slate-900 dark:text-white">🏛️ Çıkmış Sorular</h2>
-                <span id="pastExamsSummary" class="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">Henüz çıkmış soru yüklenmedi</span>
-              </div>
-              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">ÖSYM çıkmış soru PDF'lerini yalnızca kendi tarayıcına (localStorage) aktar, yıl/ders/konu seçip çöz.</p>
+      <!-- TAB 2: STUDY (📝 Çalış & Çöz) -->
+      <section id="view-study" class="view-section hidden fade-up space-y-5">
+        <div id="studyLobby" class="space-y-5">
+          <!-- Study Sub-mode Bar + AI Triggers -->
+          <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="studyTabSubjectsBtn" type="button" data-study-sub="subjects" class="study-sub-btn min-h-[44px] rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white shadow-sm transition">📚 Ders Seçimi</button>
+              <button id="studyTabExamBtn" type="button" data-study-sub="exam" class="study-sub-btn min-h-[44px] rounded-xl bg-slate-100 px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-200 transition dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">⏱️ Süreli Deneme</button>
+              <button id="studyTabFlashcardsBtn" type="button" data-study-sub="flashcards" class="study-sub-btn min-h-[44px] rounded-xl bg-slate-100 px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-200 transition dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">🗂️ Hızlı Kartlar</button>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <button id="pastPdfToggleBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3.5 py-2 text-xs font-bold text-amber-800 shadow-sm hover:bg-amber-50 transition dark:border-amber-700 dark:bg-slate-900 dark:text-amber-300 dark:hover:bg-amber-950/40">
-                <span>📄 PDF'ten Çıkmış Soru Yükle</span>
+              <button id="studyOpenAiGenBtn" type="button" class="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:from-violet-700 hover:to-indigo-700 transition">
+                <span>✨ AI Soru Üret</span>
               </button>
-              <button id="clearAllPoolHomeBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 transition dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70">
-                <span>🗑️ Tüm Soru Havuzunu Boşalt</span>
+              <button id="studyOpenMarathonBtn" type="button" class="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:from-emerald-700 hover:to-teal-700 transition">
+                <span>🤖 Maraton</span>
               </button>
             </div>
           </div>
 
-          <div class="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-            <label class="block">
-              <span class="block text-[11px] font-bold text-slate-500 dark:text-slate-400">Sınav Filtresi</span>
-              <select id="pastExamFilter" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-800 focus:border-amber-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white">
-                <option value="all">Tümü</option>
-              </select>
-            </label>
-            <label class="block">
-              <span class="block text-[11px] font-bold text-slate-500 dark:text-slate-400">Ders Filtresi</span>
-              <select id="pastSubjectFilter" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-800 focus:border-amber-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white">
-                <option value="all">Tümü</option>
-                <option value="AYT Edebiyat">AYT Edebiyat</option>
-                <option value="AYT Tarih-1">AYT Tarih-1</option>
-                <option value="AYT Coğrafya-1">AYT Coğrafya-1</option>
-                <option value="TYT Dil Bilgisi">TYT Dil Bilgisi</option>
-                <option value="TYT Sosyal">TYT Sosyal</option>
-              </select>
-            </label>
-            <label class="block">
-              <span class="block text-[11px] font-bold text-slate-500 dark:text-slate-400">Konu Filtresi</span>
-              <select id="pastTopicFilter" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-800 focus:border-amber-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white">
-                <option value="all">Tümü</option>
-              </select>
-            </label>
-          </div>
-
-          <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
-            <span id="pastFilteredCount" class="text-xs font-bold text-slate-600 dark:text-slate-300">Seçili filtrede 0 çıkmış soru</span>
-            <button id="pastSolveBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-amber-700 transition disabled:opacity-50 disabled:cursor-not-allowed">
-              <span>▶ Seçili Çıkmış Soruları Çöz</span>
-            </button>
-          </div>
-
-          <!-- Expandable PDF Importer Panel -->
-          <div id="pastPdfImportPanel" class="mt-4 hidden rounded-2xl border border-amber-200/80 bg-white p-4 dark:border-amber-900/50 dark:bg-slate-900/90">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">PDF'ten Çıkmış Soru Ayrıştırıcı (pdf.js + Gemini AI)</h3>
-              <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Otomatik 4'lü paketleme · Yalnızca localStorage</span>
-            </div>
-
-            <!-- Scan Mode & Paragraph Filter -->
-            <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-800/40">
-              <label class="inline-flex cursor-pointer items-center gap-1.5 font-bold text-slate-800 dark:text-slate-100">
-                <input id="pastPdfModeAuto" type="radio" name="pastPdfMode" value="auto" checked class="h-3.5 w-3.5 text-amber-600 focus:ring-amber-500" />
-                <span>Tüm kitapçığı otomatik tara (EA derslerini ayıkla)</span>
-              </label>
-              <label class="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-slate-600 dark:text-slate-300">
-                <input id="pastPdfModeManual" type="radio" name="pastPdfMode" value="manual" class="h-3.5 w-3.5 text-amber-600 focus:ring-amber-500" />
-                <span>Manuel sayfa aralığı</span>
-              </label>
-              <label class="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-indigo-700 dark:text-indigo-300 sm:ml-auto">
-                <input id="pastPdfSkipParagraphs" type="checkbox" checked class="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
-                <span>TYT Türkçe'de paragraf sorularını atla (sadece Dil Bilgisi al)</span>
-              </label>
-              <label class="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-amber-800 dark:text-amber-300">
-                <input id="pastPdfIncludeVisuals" type="checkbox" checked class="h-3.5 w-3.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
-                <span>Görselli soruları (harita, grafik, şekil) da al</span>
-              </label>
-            </div>
-
-            <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div class="sm:col-span-2">
-                <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Çıkmış Soru PDF Dosyası</span>
-                <div class="mt-1 flex flex-wrap items-center gap-2">
-                  <label for="pastPdfFileInput" class="cursor-pointer rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-amber-700 transition">PDF Seç</label>
-                  <input id="pastPdfFileInput" type="file" accept=".pdf,application/pdf" class="hidden" />
-                  <span id="pastPdfFileMeta" class="text-xs font-medium text-slate-500 dark:text-slate-400">Dosya seçilmedi</span>
-                </div>
-              </div>
-              <label class="block">
-                <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Sınav Etiketi</span>
-                <input id="pastPdfLabelInput" type="text" placeholder="örn. 2024 TYT" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-900 focus:border-amber-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
-              </label>
-            </div>
-
-            <div id="pastPdfManualRangeWrap" class="mt-3 hidden grid-cols-2 gap-3 sm:max-w-xs">
-              <label class="block">
-                <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Başlangıç Sayfa</span>
-                <input id="pastPdfPageStart" type="number" min="1" value="1" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-bold text-slate-900 focus:border-amber-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
-              </label>
-              <label class="block">
-                <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Bitiş Sayfa</span>
-                <input id="pastPdfPageEnd" type="number" min="1" value="5" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-bold text-slate-900 focus:border-amber-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
-              </label>
-            </div>
-
-            <div class="mt-3">
-              <label class="block">
-                <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Cevap Anahtarı (İsteğe Bağlı)</span>
-                <input id="pastPdfAnswerKey" type="text" placeholder="İsteğe bağlı (boş bırakırsan PDF sonundaki cevap anahtarı otomatik bulunur): 1-A, 2-C..." class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-amber-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
-              </label>
-            </div>
-
-            <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <span id="pastPdfParseStatus" class="text-xs font-semibold text-slate-500 dark:text-slate-400">Tam TYT/AYT/MSÜ PDF'ini seç; EA sayfaları ve cevap anahtarı otomatik bulunur.</span>
-              <div class="flex flex-wrap items-center gap-2">
-                <button id="pastPdfStopBtn" type="button" class="hidden rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 transition dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300">Durdur</button>
-                <button id="pastPdfResumeBtn" type="button" class="hidden inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-amber-700 transition">▶ Kaldığı Yerden Devam Et</button>
-                <button id="pastPdfParseBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:from-violet-700 hover:to-indigo-700 transition">✨ Tüm Kitapçığı Tara ve Ayıkla</button>
-              </div>
-            </div>
-
-            <!-- Live Progress Bar -->
-            <div id="pastPdfProgressWrap" class="mt-3 hidden rounded-xl border border-indigo-200/80 bg-indigo-50/60 p-3 dark:border-indigo-900/50 dark:bg-indigo-950/30">
-              <div class="flex items-center justify-between gap-2 text-xs font-bold text-indigo-800 dark:text-indigo-200">
-                <span id="pastPdfProgressText">Hazırlanıyor...</span>
-                <span id="pastPdfProgressPct">0%</span>
-              </div>
-              <div class="mt-2 h-2 w-full overflow-hidden rounded-full bg-indigo-100 dark:bg-indigo-950">
-                <div id="pastPdfProgressBar" class="h-full rounded-full bg-gradient-to-r from-violet-600 to-indigo-600 transition-all duration-300" style="width: 0%"></div>
-              </div>
-            </div>
-
-            <p id="pastPdfHeaderDiag" class="mt-2 hidden rounded-xl border border-amber-200/80 bg-amber-50/70 px-3 py-2 font-mono text-[11px] text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200"></p>
-
-            <!-- Preview List -->
-            <div id="pastPdfPreviewWrap" class="mt-4 hidden space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <p id="pastPdfPreviewInfo" class="text-xs font-bold text-slate-700 dark:text-slate-200"></p>
-                <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs font-bold text-indigo-600 dark:text-indigo-400">
-                  <input id="pastPdfSelectAll" type="checkbox" checked class="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600" />
-                  <span>Tümünü Seç / Bırak</span>
-                </label>
-              </div>
-              <div id="pastPdfPreviewList" class="max-h-72 space-y-2 overflow-y-auto pr-1"></div>
-              <div class="flex flex-wrap justify-end gap-2">
-                <button id="pastPdfCancelPreviewBtn" type="button" class="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300">İptal</button>
-                <button id="pastPdfConfirmSaveBtn" type="button" class="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 transition">Seçili Soruları Çıkmış Sorulara Ekle</button>
-              </div>
-            </div>
-          </div>
-        </div>
-
+          <!-- Study Sub-pane 1: Subject Cards -->
+          <div id="studySubSubjects" class="space-y-4">
         <!-- Section Header -->
         <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
           <div>
@@ -618,10 +569,209 @@
 
         <!-- 5 Subject Cards Grid -->
         <div id="subjectCardsGrid" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
-      </section>
+          </div>
 
-      <!-- QUIZ VIEW -->
-      <section id="view-quiz" class="view-section hidden fade-up space-y-4">
+          <!-- Study Sub-pane 2: Timed Exam -->
+          <div id="studySubExam" class="hidden space-y-5">
+            <div id="view-exam" class="space-y-5">
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div class="flex items-start gap-4">
+            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300">
+              <i data-lucide="timer" class="h-6 w-6"></i>
+            </div>
+            <div>
+              <h2 class="text-xl font-extrabold text-slate-900 dark:text-white">Süreli Deneme (E-Sınav Tarzı)</h2>
+              <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                Gerçek sınav baskısını simüle et. Süre sayacı, soru geçiş şeridi ve sonunda <strong class="text-slate-700 dark:text-slate-200">Doğru − Yanlış/4</strong> net hesabı.
+              </p>
+            </div>
+          </div>
+
+          <div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+              <label for="examScopeSelect" class="text-xs font-bold text-slate-600 dark:text-slate-300">Kapsam</label>
+              <select id="examScopeSelect" class="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                <option value="all">Tüm EA Karma</option>
+                <option value="AYT Edebiyat">Sadece AYT Edebiyat</option>
+                <option value="AYT Tarih-1">Sadece AYT Tarih-1</option>
+                <option value="AYT Coğrafya-1">Sadece AYT Coğrafya-1</option>
+                <option value="TYT Dil Bilgisi">Sadece TYT Dil Bilgisi</option>
+                <option value="TYT Sosyal">Sadece TYT Sosyal</option>
+              </select>
+            </div>
+            <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+              <label for="examCountSelect" class="text-xs font-bold text-slate-600 dark:text-slate-300">Soru Sayısı</label>
+              <select id="examCountSelect" class="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                <option value="5">5 Soru (Mini Sprint)</option>
+                <option value="10" selected>10 Soru (Standart)</option>
+                <option value="15">15 Soru (Uzun)</option>
+                <option value="999">Havuzdaki Tümü</option>
+              </select>
+            </div>
+            <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+              <label for="examDurationSelect" class="text-xs font-bold text-slate-600 dark:text-slate-300">Süre</label>
+              <select id="examDurationSelect" class="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                <option value="5">5 Dakika</option>
+                <option value="10" selected>10 Dakika</option>
+                <option value="15">15 Dakika</option>
+                <option value="20">20 Dakika</option>
+              </select>
+            </div>
+          </div>
+
+          <label class="mt-4 flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 text-xs font-semibold text-slate-700 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-200">
+            <input id="examRealModeCheck" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+            <span>Gerçek Deneme Modu — Cevapları ve şık analizlerini sınav bitiminde göster (sorular arası cevap değiştirilebilir)</span>
+          </label>
+
+          <button id="startExamBtn" type="button" class="mt-5 flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-3 text-sm font-bold text-white shadow hover:bg-indigo-700 transition">
+            <i data-lucide="play" class="h-4 w-4"></i>
+            Denemeyi Başlat
+          </button>
+        </div>
+
+        <!-- Net History Chart & Log -->
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Deneme &amp; Test Net Geçmişim</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Bitirdiğin her test otomatik kaydedilir; zamanla net artışını buradan izle.</p>
+            </div>
+            <span id="historyCountBadge" class="rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">0 kayıt</span>
+          </div>
+          <div id="netChartWrap" class="hidden relative h-60 w-full">
+            <canvas id="netHistoryChart"></canvas>
+          </div>
+          <div id="examHistoryList" class="space-y-2"></div>
+        </div>
+            </div>
+          </div>
+
+          <!-- Study Sub-pane 3: Flashcards & Matching -->
+          <div id="studySubFlashcards" class="hidden space-y-5">
+            <div id="view-flashcards" class="space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div>
+            <h2 class="text-xl font-extrabold text-slate-900 dark:text-white">Hızlı Bilgi Kartları (Flashcard)</h2>
+            <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Yazar–eser, ilkler, TDK kuralları, tarih kavramları ve felsefe akımları. Karta tıkla ve çevir.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+              <button id="fcModeCardsBtn" type="button" class="rounded-lg bg-white px-3 py-1 text-xs font-bold text-slate-900 shadow-sm dark:bg-slate-900 dark:text-white">Kartlar</button>
+              <button id="fcModeMatchBtn" type="button" class="rounded-lg px-3 py-1 text-xs font-bold text-slate-500 dark:text-slate-400">Eşleştirme (60s)</button>
+            </div>
+            <select id="fcFilterSelect" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+              <option value="all">Tüm Dersler</option>
+              <option value="AYT Edebiyat">AYT Edebiyat</option>
+              <option value="AYT Tarih-1">AYT Tarih-1</option>
+              <option value="AYT Coğrafya-1">AYT Coğrafya-1</option>
+              <option value="TYT Dil Bilgisi">TYT Dil Bilgisi</option>
+              <option value="TYT Sosyal">TYT Sosyal</option>
+            </select>
+            <button id="fcAddToggleBtn" type="button" class="rounded-xl bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-700 transition">+ Kart Ekle</button>
+            <button id="fcResetKnownBtn" type="button" class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">Sıfırla</button>
+          </div>
+        </div>
+
+        <!-- Quick Add Flashcard Form -->
+        <div id="fcAddForm" class="hidden rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm dark:border-indigo-900/60 dark:bg-slate-900 fade-up">
+          <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">Kendi Hızlı Kartını Ekle</h3>
+          <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <select id="fcNewDers" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+              <option value="AYT Edebiyat">AYT Edebiyat</option>
+              <option value="AYT Tarih-1">AYT Tarih-1</option>
+              <option value="AYT Coğrafya-1">AYT Coğrafya-1</option>
+              <option value="TYT Dil Bilgisi">TYT Dil Bilgisi</option>
+              <option value="TYT Sosyal">TYT Sosyal</option>
+            </select>
+            <input id="fcNewFront" type="text" placeholder="Ön yüz (örn: İlk psikolojik roman denemesi?)" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+            <input id="fcNewBack" type="text" placeholder="Arka yüz / Cevap (örn: Zehra — Nabizade Nazım)" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+            <input id="fcNewHint" type="text" placeholder="Kısa ipucu / kodlama (opsiyonel)" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+          </div>
+          <div class="mt-3 flex justify-end gap-2">
+            <button id="fcSaveNewBtn" type="button" class="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 transition">Kartı Kaydet</button>
+          </div>
+        </div>
+
+        <div id="fcCardsPanel" class="mx-auto max-w-xl space-y-4">
+          <div class="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <span id="fcCounter">Kart 1 / 12</span>
+            <div class="flex items-center gap-3">
+              <button id="fcDeleteCustomBtn" type="button" class="hidden text-xs font-bold text-rose-600 hover:underline dark:text-rose-400">Bu Özel Kartı Sil</button>
+              <span id="fcKnownCounter">0 öğrenildi</span>
+            </div>
+          </div>
+
+          <div id="fcCardWrap" class="perspective cursor-pointer select-none">
+            <div id="fcInner" class="flip-inner relative min-h-[260px] w-full">
+              <!-- Front -->
+              <div class="flip-face absolute inset-0 flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-md dark:border-slate-700 dark:bg-slate-900">
+                <div class="flex items-center justify-between">
+                  <span id="fcFrontCategory" class="rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">Ders</span>
+                  <span class="text-xs text-slate-400">Çevirmek için tıkla</span>
+                </div>
+                <p id="fcFrontText" class="my-6 text-center text-xl font-extrabold leading-snug text-slate-900 dark:text-white"></p>
+                <div class="text-center text-xs font-medium text-indigo-600 dark:text-indigo-400">Cevabı gör →</div>
+              </div>
+              <!-- Back -->
+              <div class="flip-face flip-back absolute inset-0 flex flex-col justify-between rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-700 p-6 text-white shadow-md">
+                <div class="flex items-center justify-between">
+                  <span class="rounded-full bg-white/20 px-3 py-1 text-xs font-bold">Cevap &amp; İpucu</span>
+                  <span id="fcBackStatus" class="text-xs font-medium text-indigo-100"></span>
+                </div>
+                <div class="my-4 text-center">
+                  <p id="fcBackAnswer" class="text-xl font-extrabold"></p>
+                  <p id="fcBackHint" class="mt-3 text-sm text-indigo-100 leading-relaxed"></p>
+                </div>
+                <div class="text-center text-xs text-indigo-200">Ön yüze dönmek için tıkla</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2.5">
+            <button id="fcPrevBtn" type="button" class="rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">← Önceki</button>
+            <button id="fcMarkKnownBtn" type="button" class="rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 transition">Biliyorum ✓</button>
+            <button id="fcNextBtn" type="button" class="rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">Sonraki →</button>
+          </div>
+        </div>
+
+        <!-- 60s Matching Game Panel -->
+        <div id="fcMatchPanel" class="hidden space-y-4 fade-up">
+          <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200/80 bg-indigo-50/70 px-5 py-3 dark:border-indigo-900/50 dark:bg-indigo-950/30">
+            <div class="flex items-center gap-4 text-xs font-bold">
+              <span class="flex items-center gap-1.5 text-indigo-700 dark:text-indigo-300"><i data-lucide="timer" class="h-4 w-4"></i> <span id="matchTimerText">60s</span></span>
+              <span class="text-emerald-700 dark:text-emerald-300">Eşleşen: <span id="matchPairsText">0 / 6</span></span>
+              <span class="text-slate-600 dark:text-slate-300">En İyi: <span id="matchBestText">—</span></span>
+            </div>
+            <button id="matchRestartBtn" type="button" class="rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-indigo-700 transition">Yeni Tur</button>
+          </div>
+          <div id="matchGrid" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div class="space-y-2.5">
+              <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Soru / Kavram</p>
+              <div id="matchLeftCol" class="space-y-2"></div>
+            </div>
+            <div class="space-y-2.5">
+              <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Doğru Karşılık</p>
+              <div id="matchRightCol" class="space-y-2"></div>
+            </div>
+          </div>
+          <div id="matchWinBanner" class="hidden rounded-2xl border border-emerald-300 bg-emerald-50 p-5 text-center dark:border-emerald-800 dark:bg-emerald-950/40">
+            <p class="text-base font-extrabold text-emerald-800 dark:text-emerald-200" id="matchWinText">Tebrikler!</p>
+            <button id="matchPlayAgainBtn" type="button" class="mt-3 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700">Tekrar Oyna</button>
+          </div>
+        </div>
+            </div>
+          </div>
+
+          <!-- Future Study Module Slots -->
+          <div id="v17VoiceTutorSlot" class="v-slot hidden"></div>
+          <div id="v20ExamTimerSlot" class="v-slot hidden"></div>
+          <div id="v21ArenaSlot" class="v-slot hidden"></div>
+          <div id="v24StudyHubSlot" class="v-slot hidden"></div>
+        </div>
+
+        <!-- Active Quiz Screen (Preserves #view-quiz) -->
+      <section id="view-quiz" class="hidden fade-up space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div class="flex items-center gap-3">
             <button id="quizExitBtn" type="button" class="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
@@ -740,391 +890,14 @@
           <div id="resultReviewContainer" class="mt-6 hidden space-y-3 text-left"></div>
         </div>
       </section>
-
-      <!-- TIMED EXAM VIEW -->
-      <section id="view-exam" class="view-section hidden fade-up space-y-5">
-        <div class="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div class="flex items-start gap-4">
-            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300">
-              <i data-lucide="timer" class="h-6 w-6"></i>
-            </div>
-            <div>
-              <h2 class="text-xl font-extrabold text-slate-900 dark:text-white">Süreli Deneme (E-Sınav Tarzı)</h2>
-              <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                Gerçek sınav baskısını simüle et. Süre sayacı, soru geçiş şeridi ve sonunda <strong class="text-slate-700 dark:text-slate-200">Doğru − Yanlış/4</strong> net hesabı.
-              </p>
-            </div>
-          </div>
-
-          <div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-              <label for="examScopeSelect" class="text-xs font-bold text-slate-600 dark:text-slate-300">Kapsam</label>
-              <select id="examScopeSelect" class="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold dark:border-slate-700 dark:bg-slate-800 dark:text-white">
-                <option value="all">Tüm EA Karma</option>
-                <option value="AYT Edebiyat">Sadece AYT Edebiyat</option>
-                <option value="AYT Tarih-1">Sadece AYT Tarih-1</option>
-                <option value="AYT Coğrafya-1">Sadece AYT Coğrafya-1</option>
-                <option value="TYT Dil Bilgisi">Sadece TYT Dil Bilgisi</option>
-                <option value="TYT Sosyal">Sadece TYT Sosyal</option>
-              </select>
-            </div>
-            <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-              <label for="examCountSelect" class="text-xs font-bold text-slate-600 dark:text-slate-300">Soru Sayısı</label>
-              <select id="examCountSelect" class="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold dark:border-slate-700 dark:bg-slate-800 dark:text-white">
-                <option value="5">5 Soru (Mini Sprint)</option>
-                <option value="10" selected>10 Soru (Standart)</option>
-                <option value="15">15 Soru (Uzun)</option>
-                <option value="999">Havuzdaki Tümü</option>
-              </select>
-            </div>
-            <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-              <label for="examDurationSelect" class="text-xs font-bold text-slate-600 dark:text-slate-300">Süre</label>
-              <select id="examDurationSelect" class="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold dark:border-slate-700 dark:bg-slate-800 dark:text-white">
-                <option value="5">5 Dakika</option>
-                <option value="10" selected>10 Dakika</option>
-                <option value="15">15 Dakika</option>
-                <option value="20">20 Dakika</option>
-              </select>
-            </div>
-          </div>
-
-          <label class="mt-4 flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 text-xs font-semibold text-slate-700 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-200">
-            <input id="examRealModeCheck" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
-            <span>Gerçek Deneme Modu — Cevapları ve şık analizlerini sınav bitiminde göster (sorular arası cevap değiştirilebilir)</span>
-          </label>
-
-          <button id="startExamBtn" type="button" class="mt-5 flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-3 text-sm font-bold text-white shadow hover:bg-indigo-700 transition">
-            <i data-lucide="play" class="h-4 w-4"></i>
-            Denemeyi Başlat
-          </button>
-        </div>
-
-        <!-- Net History Chart & Log -->
-        <div class="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Deneme &amp; Test Net Geçmişim</h3>
-              <p class="text-xs text-slate-500 dark:text-slate-400">Bitirdiğin her test otomatik kaydedilir; zamanla net artışını buradan izle.</p>
-            </div>
-            <span id="historyCountBadge" class="rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">0 kayıt</span>
-          </div>
-          <div id="netChartWrap" class="hidden relative h-60 w-full">
-            <canvas id="netHistoryChart"></canvas>
-          </div>
-          <div id="examHistoryList" class="space-y-2"></div>
-        </div>
       </section>
 
-      <!-- MISTAKES VIEW -->
-      <section id="view-mistakes" class="view-section hidden fade-up space-y-4">
-        <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 class="text-xl font-extrabold text-slate-900 dark:text-white">Yanlışlarım &amp; Aralıklı Tekrar (1–3–7 Gün)</h2>
-              <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Yanlışlar 1, 3 ve 7 gün arayla tekrar karşına çıkar. Üst üste doğru bildikçe seviyeleri yükselir ve mezun olur.</p>
-            </div>
-            <button id="retryAllMistakesBtn" type="button" class="flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-rose-700 disabled:opacity-40 transition">
-              <i data-lucide="rotate-ccw" class="h-4 w-4"></i>
-              <span id="retryMistakesBtnLabel">Yanlışlardan Test Başlat</span>
-            </button>
-          </div>
-          <div class="flex flex-wrap gap-2">
-            <button type="button" data-mtab="all" class="mtab-btn rounded-xl px-3.5 py-1.5 text-xs font-bold transition">Tüm Yanlışlar</button>
-            <button type="button" data-mtab="due" class="mtab-btn rounded-xl px-3.5 py-1.5 text-xs font-bold transition">Bugün Tekrar Zamanı</button>
-            <button type="button" data-mtab="starred" class="mtab-btn rounded-xl px-3.5 py-1.5 text-xs font-bold transition">★ Yıldızlılar &amp; Notlarım</button>
-          </div>
-        </div>
-        <div id="mistakesListContainer" class="space-y-3"></div>
-      </section>
-
-      <!-- FLASHCARDS VIEW -->
-      <section id="view-flashcards" class="view-section hidden fade-up space-y-5">
-        <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div>
-            <h2 class="text-xl font-extrabold text-slate-900 dark:text-white">Hızlı Bilgi Kartları (Flashcard)</h2>
-            <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Yazar–eser, ilkler, TDK kuralları, tarih kavramları ve felsefe akımları. Karta tıkla ve çevir.</p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <div class="flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
-              <button id="fcModeCardsBtn" type="button" class="rounded-lg bg-white px-3 py-1 text-xs font-bold text-slate-900 shadow-sm dark:bg-slate-900 dark:text-white">Kartlar</button>
-              <button id="fcModeMatchBtn" type="button" class="rounded-lg px-3 py-1 text-xs font-bold text-slate-500 dark:text-slate-400">Eşleştirme (60s)</button>
-            </div>
-            <select id="fcFilterSelect" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800 dark:text-white">
-              <option value="all">Tüm Dersler</option>
-              <option value="AYT Edebiyat">AYT Edebiyat</option>
-              <option value="AYT Tarih-1">AYT Tarih-1</option>
-              <option value="AYT Coğrafya-1">AYT Coğrafya-1</option>
-              <option value="TYT Dil Bilgisi">TYT Dil Bilgisi</option>
-              <option value="TYT Sosyal">TYT Sosyal</option>
-            </select>
-            <button id="fcAddToggleBtn" type="button" class="rounded-xl bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-700 transition">+ Kart Ekle</button>
-            <button id="fcResetKnownBtn" type="button" class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">Sıfırla</button>
-          </div>
-        </div>
-
-        <!-- Quick Add Flashcard Form -->
-        <div id="fcAddForm" class="hidden rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm dark:border-indigo-900/60 dark:bg-slate-900 fade-up">
-          <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">Kendi Hızlı Kartını Ekle</h3>
-          <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <select id="fcNewDers" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800 dark:text-white">
-              <option value="AYT Edebiyat">AYT Edebiyat</option>
-              <option value="AYT Tarih-1">AYT Tarih-1</option>
-              <option value="AYT Coğrafya-1">AYT Coğrafya-1</option>
-              <option value="TYT Dil Bilgisi">TYT Dil Bilgisi</option>
-              <option value="TYT Sosyal">TYT Sosyal</option>
-            </select>
-            <input id="fcNewFront" type="text" placeholder="Ön yüz (örn: İlk psikolojik roman denemesi?)" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
-            <input id="fcNewBack" type="text" placeholder="Arka yüz / Cevap (örn: Zehra — Nabizade Nazım)" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
-            <input id="fcNewHint" type="text" placeholder="Kısa ipucu / kodlama (opsiyonel)" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
-          </div>
-          <div class="mt-3 flex justify-end gap-2">
-            <button id="fcSaveNewBtn" type="button" class="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 transition">Kartı Kaydet</button>
-          </div>
-        </div>
-
-        <div id="fcCardsPanel" class="mx-auto max-w-xl space-y-4">
-          <div class="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
-            <span id="fcCounter">Kart 1 / 12</span>
-            <div class="flex items-center gap-3">
-              <button id="fcDeleteCustomBtn" type="button" class="hidden text-xs font-bold text-rose-600 hover:underline dark:text-rose-400">Bu Özel Kartı Sil</button>
-              <span id="fcKnownCounter">0 öğrenildi</span>
-            </div>
-          </div>
-
-          <div id="fcCardWrap" class="perspective cursor-pointer select-none">
-            <div id="fcInner" class="flip-inner relative min-h-[260px] w-full">
-              <!-- Front -->
-              <div class="flip-face absolute inset-0 flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-md dark:border-slate-700 dark:bg-slate-900">
-                <div class="flex items-center justify-between">
-                  <span id="fcFrontCategory" class="rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">Ders</span>
-                  <span class="text-xs text-slate-400">Çevirmek için tıkla</span>
-                </div>
-                <p id="fcFrontText" class="my-6 text-center text-xl font-extrabold leading-snug text-slate-900 dark:text-white"></p>
-                <div class="text-center text-xs font-medium text-indigo-600 dark:text-indigo-400">Cevabı gör →</div>
-              </div>
-              <!-- Back -->
-              <div class="flip-face flip-back absolute inset-0 flex flex-col justify-between rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-700 p-6 text-white shadow-md">
-                <div class="flex items-center justify-between">
-                  <span class="rounded-full bg-white/20 px-3 py-1 text-xs font-bold">Cevap &amp; İpucu</span>
-                  <span id="fcBackStatus" class="text-xs font-medium text-indigo-100"></span>
-                </div>
-                <div class="my-4 text-center">
-                  <p id="fcBackAnswer" class="text-xl font-extrabold"></p>
-                  <p id="fcBackHint" class="mt-3 text-sm text-indigo-100 leading-relaxed"></p>
-                </div>
-                <div class="text-center text-xs text-indigo-200">Ön yüze dönmek için tıkla</div>
-              </div>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-3 gap-2.5">
-            <button id="fcPrevBtn" type="button" class="rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">← Önceki</button>
-            <button id="fcMarkKnownBtn" type="button" class="rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 transition">Biliyorum ✓</button>
-            <button id="fcNextBtn" type="button" class="rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">Sonraki →</button>
-          </div>
-        </div>
-
-        <!-- 60s Matching Game Panel -->
-        <div id="fcMatchPanel" class="hidden space-y-4 fade-up">
-          <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200/80 bg-indigo-50/70 px-5 py-3 dark:border-indigo-900/50 dark:bg-indigo-950/30">
-            <div class="flex items-center gap-4 text-xs font-bold">
-              <span class="flex items-center gap-1.5 text-indigo-700 dark:text-indigo-300"><i data-lucide="timer" class="h-4 w-4"></i> <span id="matchTimerText">60s</span></span>
-              <span class="text-emerald-700 dark:text-emerald-300">Eşleşen: <span id="matchPairsText">0 / 6</span></span>
-              <span class="text-slate-600 dark:text-slate-300">En İyi: <span id="matchBestText">—</span></span>
-            </div>
-            <button id="matchRestartBtn" type="button" class="rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-indigo-700 transition">Yeni Tur</button>
-          </div>
-          <div id="matchGrid" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div class="space-y-2.5">
-              <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Soru / Kavram</p>
-              <div id="matchLeftCol" class="space-y-2"></div>
-            </div>
-            <div class="space-y-2.5">
-              <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Doğru Karşılık</p>
-              <div id="matchRightCol" class="space-y-2"></div>
-            </div>
-          </div>
-          <div id="matchWinBanner" class="hidden rounded-2xl border border-emerald-300 bg-emerald-50 p-5 text-center dark:border-emerald-800 dark:bg-emerald-950/40">
-            <p class="text-base font-extrabold text-emerald-800 dark:text-emerald-200" id="matchWinText">Tebrikler!</p>
-            <button id="matchPlayAgainBtn" type="button" class="mt-3 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700">Tekrar Oyna</button>
-          </div>
-        </div>
-      </section>
-
-      <!-- SCHEDULE VIEW -->
-      <section id="view-schedule" class="view-section hidden fade-up space-y-5">
-        <div class="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 class="text-xl font-extrabold text-slate-900 dark:text-white">Haftalık Ders Programım</h2>
-              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Rehberlik hocanla yaptığın programa göre her güne ders ve konu notu seç; Ana Sayfa otomatik olarak <strong>Bugünün Testi</strong>'ni hazırlasın.</p>
-            </div>
-            <button id="scheduleRunTodayBtn" type="button" class="flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow hover:bg-indigo-700 transition">
-              <i data-lucide="play" class="h-4 w-4"></i>
-              Bugünün Testini Başlat
-            </button>
-          </div>
-          <div id="scheduleDaysGrid" class="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3"></div>
-        </div>
-      </section>
-
-      <!-- SETTINGS / DATA VIEW -->
-      <section id="view-settings" class="view-section hidden fade-up space-y-5">
-        <!-- Secure Gemini API Settings Card -->
-        <div class="rounded-2xl border border-violet-200/80 bg-white p-6 shadow-sm dark:border-violet-900/50 dark:bg-slate-900">
-          <div class="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">✨ Gemini AI Soru Üreticisi Ayarları</h2>
-              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Kendi Google Gemini API anahtarınla zayıf olduğun konulardan MEB 2027 müfredatına uygun 5'li özgün testler üret.</p>
-            </div>
-            <span id="geminiKeyStatusBadge" class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">Anahtar Girilmedi</span>
-          </div>
-
-          <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label for="geminiApiKeyInput" class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Gemini API Anahtarı</label>
-              <div class="mt-1 flex items-center gap-1.5">
-                <input id="geminiApiKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="AIza..." class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono text-slate-900 focus:border-violet-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
-                <button id="geminiKeyToggleBtn" type="button" title="Anahtarı Göster / Gizle" aria-label="Anahtarı Göster / Gizle" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
-                  <i id="geminiKeyEyeIcon" data-lucide="eye" class="h-4 w-4"></i>
-                </button>
-              </div>
-            </div>
-            <div>
-              <label for="geminiModelSelect" class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Gemini Modeli</label>
-              <select id="geminiModelSelect" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-900 focus:border-violet-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
-                <option value="gemini-3.8-flash">gemini-3.8-flash (Varsayılan — Hızlı &amp; Ücretsiz Katman Uyumlu)</option>
-                <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Çok Hızlı / Hafif)</option>
-                <option value="gemini-4-hydrogen">gemini-4-hydrogen (Yüksek Kalite — Ücretli Katman)</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="mt-4 flex flex-wrap items-center gap-2">
-            <button id="geminiSaveKeyBtn" type="button" class="rounded-xl bg-violet-600 px-4 py-2 text-xs font-bold text-white hover:bg-violet-700 transition">Kaydet</button>
-            <button id="geminiTestKeyBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100 transition dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300">Bağlantıyı Test Et</button>
-            <button id="geminiDeleteKeyBtn" type="button" class="rounded-xl border border-rose-200 px-3.5 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 transition dark:border-rose-900/50 dark:text-rose-400 dark:hover:bg-rose-950/40">Anahtarı Sil</button>
-            <button id="settingsOpenAiGenBtn" type="button" class="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:from-violet-700 hover:to-indigo-700 transition">✨ AI Soru Üreticiyi Aç</button>
-          </div>
-
-          <p class="mt-3 text-[11px] text-slate-500 dark:text-slate-400">
-            🔒 Güvenlik: Anahtarın yalnızca bu tarayıcının yerel depolamasında (<code>yks_ea_gemini_api_key_v1</code>) tutulur; sunucuya kaydedilmez ve <strong>Tam Yedek JSON</strong> dosyasına asla eklenmez.
-          </p>
-        </div>
-
-        <div class="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <h2 class="text-xl font-extrabold text-slate-900 dark:text-white">Soru Bankası &amp; Ayarlar</h2>
-          <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Kendi hazırladığın veya hocanın notlarından ürettiğin <code>.json</code> soru dosyalarını sürükleyip bırakabilir ya da mevcut havuzu dışa aktarabilirsin. Aynı <code>id</code>'ye sahip sorular güncellenir.
-          </p>
-
-          <!-- Quick Add Question Form (No JSON required) -->
-          <div class="mt-5 rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-4 dark:border-emerald-900/50 dark:bg-emerald-950/20">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">JSON Yazmadan Tek Tıkla Soru Ekle</h3>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400">Denemede takıldığın bir soruyu doğrudan formdan havuza ekle.</p>
-              </div>
-              <button id="qAddToggleBtn" type="button" class="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-700 transition">+ Yeni Soru Formu</button>
-            </div>
-            <div id="qAddForm" class="mt-4 hidden space-y-3 border-t border-emerald-200/70 pt-4 dark:border-emerald-900/50">
-              <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-4">
-                <select id="qNewSinav" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-900 dark:text-white">
-                  <option value="AYT">AYT</option>
-                  <option value="TYT">TYT</option>
-                  <option value="MSÜ">MSÜ</option>
-                </select>
-                <select id="qNewDers" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-900 dark:text-white">
-                  <option value="AYT Edebiyat">AYT Edebiyat</option>
-                  <option value="AYT Tarih-1">AYT Tarih-1</option>
-                  <option value="AYT Coğrafya-1">AYT Coğrafya-1</option>
-                  <option value="TYT Dil Bilgisi">TYT Dil Bilgisi</option>
-                  <option value="TYT Sosyal">TYT Sosyal</option>
-                </select>
-                <select id="qNewZorluk" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-900 dark:text-white">
-                  <option value="kolay">Kolay</option>
-                  <option value="orta" selected>Orta</option>
-                  <option value="zor">Zor</option>
-                </select>
-                <input id="qNewKonu" type="text" placeholder="Konu (örn: Servet-i Fünun)" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
-              </div>
-              <textarea id="qNewSoru" rows="2" placeholder="Soru kökünü buraya yaz..." class="w-full rounded-xl border border-slate-200 bg-white p-3 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white"></textarea>
-              <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <input id="qNewOpt0" type="text" placeholder="A) şıkkı" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
-                <input id="qNewOpt1" type="text" placeholder="B) şıkkı" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
-                <input id="qNewOpt2" type="text" placeholder="C) şıkkı" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
-                <input id="qNewOpt3" type="text" placeholder="D) şıkkı" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
-                <input id="qNewOpt4" type="text" placeholder="E) şıkkı" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
-                <select id="qNewCorrect" class="rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs font-bold text-emerald-700 dark:border-emerald-700 dark:bg-slate-900 dark:text-emerald-300">
-                  <option value="0">Doğru Cevap: A</option>
-                  <option value="1">Doğru Cevap: B</option>
-                  <option value="2">Doğru Cevap: C</option>
-                  <option value="3">Doğru Cevap: D</option>
-                  <option value="4">Doğru Cevap: E</option>
-                </select>
-              </div>
-              <input id="qNewExpl" type="text" placeholder="Doğru cevabın açıklaması (isteğe bağlı)" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
-              <input id="qNewOzet" type="text" placeholder="İleriye dönük konu özeti / kodlama (isteğe bağlı)" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
-              <div class="flex justify-end">
-                <button id="qSaveNewBtn" type="button" class="rounded-xl bg-emerald-600 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-700 transition">Soruyu Havuza Ekle</button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Drop Zone -->
-          <div id="dropZone" class="mt-5 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-indigo-300 bg-indigo-50/50 p-8 text-center transition dark:border-indigo-800 dark:bg-indigo-950/20">
-            <i data-lucide="upload-cloud" class="h-9 w-9 text-indigo-600 dark:text-indigo-400"></i>
-            <p class="mt-3 text-sm font-bold text-slate-800 dark:text-white">JSON soru paketini buraya sürükle ve bırak</p>
-            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Desteklenen alanlar: id, sinav, ders, konu, zorluk, soru, siklar, dogru_cevap, sik_aciklamalari, konu_ozeti</p>
-            <label for="jsonFileInput" class="mt-4 cursor-pointer rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-indigo-700 transition">
-              Dosya Seç (.json)
-            </label>
-            <input id="jsonFileInput" type="file" accept=".json,application/json" class="hidden" />
-          </div>
-
-          <!-- Quick Paste JSON -->
-          <div class="mt-5 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
-            <label for="pasteJsonInput" class="text-xs font-bold text-slate-700 dark:text-slate-200">Veya JSON Metnini Doğrudan Yapıştır</label>
-            <p class="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">Sohbette ürettiğimiz soru listesini dosya indirmeden buraya yapıştırıp tek tıkla havuza ekleyebilirsin.</p>
-            <textarea id="pasteJsonInput" rows="4" placeholder='[{"id":"edb_010","sinav":"AYT","ders":"AYT Edebiyat",...}]' class="mt-2 w-full rounded-xl border border-slate-200 bg-white p-3 font-mono text-xs text-slate-800 placeholder-slate-400 focus:border-indigo-400 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"></textarea>
-            <div class="mt-2 flex justify-end">
-              <button id="pasteJsonBtn" type="button" class="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-700 transition">Yapıştırılan Soruları Ekle</button>
-            </div>
-          </div>
-
-          <!-- Actions -->
-          <div class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <button id="exportJsonBtn" type="button" class="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
-              <i data-lucide="download" class="h-4 w-4"></i>
-              Havuzu Dışa Aktar (.json)
-            </button>
-            <button id="exportBackupBtn" type="button" class="flex items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-950/70">
-              <i data-lucide="archive" class="h-4 w-4"></i>
-              Tam Yedek Al (.json)
-            </button>
-                        <button id="resetProgressBtn" type="button" class="flex items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800 hover:bg-amber-100 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-950/70">
-              <i data-lucide="refresh-cw" class="h-4 w-4"></i>
-              İlerlemeyi &amp; Yanlışları Sıfırla
-            </button>
-            <button id="restoreDefaultsBtn" type="button" class="flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70">
-              <i data-lucide="database-backup" class="h-4 w-4"></i>
-              Varsayılan Sorulara Dön
-            </button>
-            <button id="clearAllPoolSettingsBtn" type="button" class="flex items-center justify-center gap-2 rounded-xl border border-rose-300 bg-rose-600 px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-rose-700 transition">
-              <span>🗑️ Tüm Soru Havuzunu Boşalt</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Question Bank Distribution -->
-        <div class="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <h3 class="text-sm font-bold text-slate-900 dark:text-white">Mevcut Havuz Dağılımı</h3>
-          <div id="poolBreakdown" class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5"></div>
-        </div>
-      </section>
-
-      <!-- ANALYTICS & YKS EA SIMULATOR VIEW -->
+      <!-- TAB 3: ANALYTICS & PLAN (📊 Analiz & Plan) -->
       <section id="view-analytics" class="view-section hidden fade-up space-y-5">
+        <!-- Future Analytics & Planner Slots -->
+        <div id="v18KarneSlot" class="v-slot hidden"></div>
+        <div id="v25PlannerSlot" class="v-slot hidden"></div>
+
         <!-- 14-Day Activity Heatmap & Radar -->
         <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <div class="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -1340,8 +1113,347 @@
           <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Tek tıkla eksik olduğun konudan özel tekrar testi başlatabilirsin.</p>
           <div id="topicMasteryList" class="mt-4 space-y-2.5"></div>
         </div>
+
+        <!-- Weekly Schedule (moved from #view-schedule) -->
+        <div id="view-schedule" class="space-y-5">
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-xl font-extrabold text-slate-900 dark:text-white">Haftalık Ders Programım</h2>
+              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Rehberlik hocanla yaptığın programa göre her güne ders ve konu notu seç; Ana Sayfa otomatik olarak <strong>Bugünün Testi</strong>'ni hazırlasın.</p>
+            </div>
+            <button id="scheduleRunTodayBtn" type="button" class="flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow hover:bg-indigo-700 transition">
+              <i data-lucide="play" class="h-4 w-4"></i>
+              Bugünün Testini Başlat
+            </button>
+          </div>
+          <div id="scheduleDaysGrid" class="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3"></div>
+        </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: ERROR VAULT (📸 Hata Defteri) -->
+      <section id="view-errors" class="view-section hidden fade-up space-y-5">
+        <!-- Future Error Vault & Math Solver Slots -->
+        <div id="v22ErrorVaultSlot" class="v-slot hidden"></div>
+        <div id="v23MathSolverSlot" class="v-slot hidden"></div>
+
+        <div id="view-mistakes" class="space-y-4">
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-xl font-extrabold text-slate-900 dark:text-white">Yanlışlarım &amp; Aralıklı Tekrar (1–3–7 Gün)</h2>
+              <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Yanlışlar 1, 3 ve 7 gün arayla tekrar karşına çıkar. Üst üste doğru bildikçe seviyeleri yükselir ve mezun olur.</p>
+            </div>
+            <button id="retryAllMistakesBtn" type="button" class="flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-rose-700 disabled:opacity-40 transition">
+              <i data-lucide="rotate-ccw" class="h-4 w-4"></i>
+              <span id="retryMistakesBtnLabel">Yanlışlardan Test Başlat</span>
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-mtab="all" class="mtab-btn rounded-xl px-3.5 py-1.5 text-xs font-bold transition">Tüm Yanlışlar</button>
+            <button type="button" data-mtab="due" class="mtab-btn rounded-xl px-3.5 py-1.5 text-xs font-bold transition">Bugün Tekrar Zamanı</button>
+            <button type="button" data-mtab="starred" class="mtab-btn rounded-xl px-3.5 py-1.5 text-xs font-bold transition">★ Yıldızlılar &amp; Notlarım</button>
+          </div>
+        </div>
+        <div id="mistakesListContainer" class="space-y-3"></div>
+        </div>
+      </section>
+
+      <!-- TAB 5: SETTINGS & CLOUD (⚙️ Ayarlar & Bulut) -->
+      <section id="view-settings" class="view-section hidden fade-up space-y-5">
+        <!-- Future AI Quota & Cloud Sync Slots -->
+        <div id="v17AiQuotaSlot" class="v-slot hidden"></div>
+        <div id="v27CloudSyncSlot" class="v-slot hidden"></div>
+
+        <!-- Secure Gemini API Settings Card -->
+        <div class="rounded-2xl border border-violet-200/80 bg-white p-6 shadow-sm dark:border-violet-900/50 dark:bg-slate-900">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">✨ Gemini AI Soru Üreticisi Ayarları</h2>
+              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Kendi Google Gemini API anahtarınla zayıf olduğun konulardan MEB 2027 müfredatına uygun 5'li özgün testler üret.</p>
+            </div>
+            <span id="geminiKeyStatusBadge" class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">Anahtar Girilmedi</span>
+          </div>
+
+          <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label for="geminiApiKeyInput" class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Gemini API Anahtarı</label>
+              <div class="mt-1 flex items-center gap-1.5">
+                <input id="geminiApiKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="AIza..." class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono text-slate-900 focus:border-violet-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                <button id="geminiKeyToggleBtn" type="button" title="Anahtarı Göster / Gizle" aria-label="Anahtarı Göster / Gizle" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+                  <i id="geminiKeyEyeIcon" data-lucide="eye" class="h-4 w-4"></i>
+                </button>
+              </div>
+            </div>
+            <div>
+              <label for="geminiModelSelect" class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Gemini Modeli</label>
+              <select id="geminiModelSelect" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-900 focus:border-violet-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                <option value="gemini-3.8-flash">gemini-3.8-flash (Varsayılan — Hızlı &amp; Ücretsiz Katman Uyumlu)</option>
+                <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Çok Hızlı / Hafif)</option>
+                <option value="gemini-4-hydrogen">gemini-4-hydrogen (Yüksek Kalite — Ücretli Katman)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="mt-4 flex flex-wrap items-center gap-2">
+            <button id="geminiSaveKeyBtn" type="button" class="rounded-xl bg-violet-600 px-4 py-2 text-xs font-bold text-white hover:bg-violet-700 transition">Kaydet</button>
+            <button id="geminiTestKeyBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100 transition dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300">Bağlantıyı Test Et</button>
+            <button id="geminiDeleteKeyBtn" type="button" class="rounded-xl border border-rose-200 px-3.5 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 transition dark:border-rose-900/50 dark:text-rose-400 dark:hover:bg-rose-950/40">Anahtarı Sil</button>
+            <button id="settingsOpenAiGenBtn" type="button" class="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:from-violet-700 hover:to-indigo-700 transition">✨ AI Soru Üreticiyi Aç</button>
+            <button id="settingsOpenMarathonBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-3.5 py-2.5 min-h-[44px] text-xs font-bold text-white shadow-sm hover:from-emerald-700 hover:to-teal-700 transition">🤖 Otomatik Soru Maratonu</button>
+          </div>
+
+          <p class="mt-3 text-[11px] text-slate-500 dark:text-slate-400">
+            🔒 Güvenlik: Anahtarın yalnızca bu tarayıcının yerel depolamasında (<code>yks_ea_gemini_api_key_v1</code>) tutulur; sunucuya kaydedilmez ve <strong>Tam Yedek JSON</strong> dosyasına asla eklenmez.
+          </p>
+        </div>
+
+
+        <!-- PDF Booklet Importer Card (Moved cleanly from Home, all IDs intact) -->
+        <div id="settingsPdfImporterCard" class="rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50/60 via-white to-orange-50/40 p-5 sm:p-6 shadow-sm dark:border-amber-900/50 dark:from-amber-950/20 dark:via-slate-900 dark:to-slate-900">
+          <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">📄 PDF Kitapçık İçe Aktarıcı</h2>
+              <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">TYT / AYT / MSÜ PDF kitapçıklarını tarayıcıda analiz edip EA çıkmış sorularını havuza ekle.</p>
+            </div>
+          </div>
+          <div id="pastPdfImportPanel" class="rounded-2xl border border-amber-200/80 bg-white p-4 dark:border-amber-900/50 dark:bg-slate-900/90">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">PDF'ten Çıkmış Soru Ayrıştırıcı (pdf.js + Gemini AI)</h3>
+              <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Otomatik 4'lü paketleme · Yalnızca localStorage</span>
+            </div>
+
+            <!-- Scan Mode & Paragraph Filter -->
+            <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-800/40">
+              <label class="inline-flex cursor-pointer items-center gap-1.5 font-bold text-slate-800 dark:text-slate-100">
+                <input id="pastPdfModeAuto" type="radio" name="pastPdfMode" value="auto" checked class="h-3.5 w-3.5 text-amber-600 focus:ring-amber-500" />
+                <span>Tüm kitapçığı otomatik tara (EA derslerini ayıkla)</span>
+              </label>
+              <label class="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-slate-600 dark:text-slate-300">
+                <input id="pastPdfModeManual" type="radio" name="pastPdfMode" value="manual" class="h-3.5 w-3.5 text-amber-600 focus:ring-amber-500" />
+                <span>Manuel sayfa aralığı</span>
+              </label>
+              <label class="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-indigo-700 dark:text-indigo-300 sm:ml-auto">
+                <input id="pastPdfSkipParagraphs" type="checkbox" checked class="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                <span>TYT Türkçe'de paragraf sorularını atla (sadece Dil Bilgisi al)</span>
+              </label>
+              <label class="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-amber-800 dark:text-amber-300">
+                <input id="pastPdfIncludeVisuals" type="checkbox" checked class="h-3.5 w-3.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
+                <span>Görselli soruları (harita, grafik, şekil) da al</span>
+              </label>
+            </div>
+
+            <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div class="sm:col-span-2">
+                <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Çıkmış Soru PDF Dosyası</span>
+                <div class="mt-1 flex flex-wrap items-center gap-2">
+                  <label for="pastPdfFileInput" class="cursor-pointer rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-amber-700 transition">PDF Seç</label>
+                  <input id="pastPdfFileInput" type="file" accept=".pdf,application/pdf" class="hidden" />
+                  <span id="pastPdfFileMeta" class="text-xs font-medium text-slate-500 dark:text-slate-400">Dosya seçilmedi</span>
+                </div>
+              </div>
+              <label class="block">
+                <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Sınav Etiketi</span>
+                <input id="pastPdfLabelInput" type="text" placeholder="örn. 2024 TYT" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-900 focus:border-amber-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+              </label>
+            </div>
+
+            <div id="pastPdfManualRangeWrap" class="mt-3 hidden grid-cols-2 gap-3 sm:max-w-xs">
+              <label class="block">
+                <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Başlangıç Sayfa</span>
+                <input id="pastPdfPageStart" type="number" min="1" value="1" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-bold text-slate-900 focus:border-amber-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+              </label>
+              <label class="block">
+                <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Bitiş Sayfa</span>
+                <input id="pastPdfPageEnd" type="number" min="1" value="5" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-bold text-slate-900 focus:border-amber-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+              </label>
+            </div>
+
+            <div class="mt-3">
+              <label class="block">
+                <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Cevap Anahtarı (İsteğe Bağlı)</span>
+                <input id="pastPdfAnswerKey" type="text" placeholder="İsteğe bağlı (boş bırakırsan PDF sonundaki cevap anahtarı otomatik bulunur): 1-A, 2-C..." class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-amber-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+              </label>
+            </div>
+
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <span id="pastPdfParseStatus" class="text-xs font-semibold text-slate-500 dark:text-slate-400">Tam TYT/AYT/MSÜ PDF'ini seç; EA sayfaları ve cevap anahtarı otomatik bulunur.</span>
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="pastPdfStopBtn" type="button" class="hidden rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 transition dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300">Durdur</button>
+                <button id="pastPdfResumeBtn" type="button" class="hidden inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-amber-700 transition">▶ Kaldığı Yerden Devam Et</button>
+                <button id="pastPdfParseBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:from-violet-700 hover:to-indigo-700 transition">✨ Tüm Kitapçığı Tara ve Ayıkla</button>
+              </div>
+            </div>
+
+            <!-- Live Progress Bar -->
+            <div id="pastPdfProgressWrap" class="mt-3 hidden rounded-xl border border-indigo-200/80 bg-indigo-50/60 p-3 dark:border-indigo-900/50 dark:bg-indigo-950/30">
+              <div class="flex items-center justify-between gap-2 text-xs font-bold text-indigo-800 dark:text-indigo-200">
+                <span id="pastPdfProgressText">Hazırlanıyor...</span>
+                <span id="pastPdfProgressPct">0%</span>
+              </div>
+              <div class="mt-2 h-2 w-full overflow-hidden rounded-full bg-indigo-100 dark:bg-indigo-950">
+                <div id="pastPdfProgressBar" class="h-full rounded-full bg-gradient-to-r from-violet-600 to-indigo-600 transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <p id="pastPdfHeaderDiag" class="mt-2 hidden rounded-xl border border-amber-200/80 bg-amber-50/70 px-3 py-2 font-mono text-[11px] text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200"></p>
+
+            <!-- Preview List -->
+            <div id="pastPdfPreviewWrap" class="mt-4 hidden space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <p id="pastPdfPreviewInfo" class="text-xs font-bold text-slate-700 dark:text-slate-200"></p>
+                <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                  <input id="pastPdfSelectAll" type="checkbox" checked class="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600" />
+                  <span>Tümünü Seç / Bırak</span>
+                </label>
+              </div>
+              <div id="pastPdfPreviewList" class="max-h-72 space-y-2 overflow-y-auto pr-1"></div>
+              <div class="flex flex-wrap justify-end gap-2">
+                <button id="pastPdfCancelPreviewBtn" type="button" class="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300">İptal</button>
+                <button id="pastPdfConfirmSaveBtn" type="button" class="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 transition">Seçili Soruları Çıkmış Sorulara Ekle</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <h2 class="text-xl font-extrabold text-slate-900 dark:text-white">Soru Bankası &amp; Ayarlar</h2>
+          <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            Kendi hazırladığın veya hocanın notlarından ürettiğin <code>.json</code> soru dosyalarını sürükleyip bırakabilir ya da mevcut havuzu dışa aktarabilirsin. Aynı <code>id</code>'ye sahip sorular güncellenir.
+          </p>
+
+          <!-- Quick Add Question Form (No JSON required) -->
+          <div class="mt-5 rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-4 dark:border-emerald-900/50 dark:bg-emerald-950/20">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">JSON Yazmadan Tek Tıkla Soru Ekle</h3>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">Denemede takıldığın bir soruyu doğrudan formdan havuza ekle.</p>
+              </div>
+              <button id="qAddToggleBtn" type="button" class="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-700 transition">+ Yeni Soru Formu</button>
+            </div>
+            <div id="qAddForm" class="mt-4 hidden space-y-3 border-t border-emerald-200/70 pt-4 dark:border-emerald-900/50">
+              <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-4">
+                <select id="qNewSinav" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-900 dark:text-white">
+                  <option value="AYT">AYT</option>
+                  <option value="TYT">TYT</option>
+                  <option value="MSÜ">MSÜ</option>
+                </select>
+                <select id="qNewDers" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-900 dark:text-white">
+                  <option value="AYT Edebiyat">AYT Edebiyat</option>
+                  <option value="AYT Tarih-1">AYT Tarih-1</option>
+                  <option value="AYT Coğrafya-1">AYT Coğrafya-1</option>
+                  <option value="TYT Dil Bilgisi">TYT Dil Bilgisi</option>
+                  <option value="TYT Sosyal">TYT Sosyal</option>
+                </select>
+                <select id="qNewZorluk" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-900 dark:text-white">
+                  <option value="kolay">Kolay</option>
+                  <option value="orta" selected>Orta</option>
+                  <option value="zor">Zor</option>
+                </select>
+                <input id="qNewKonu" type="text" placeholder="Konu (örn: Servet-i Fünun)" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
+              </div>
+              <textarea id="qNewSoru" rows="2" placeholder="Soru kökünü buraya yaz..." class="w-full rounded-xl border border-slate-200 bg-white p-3 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white"></textarea>
+              <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <input id="qNewOpt0" type="text" placeholder="A) şıkkı" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
+                <input id="qNewOpt1" type="text" placeholder="B) şıkkı" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
+                <input id="qNewOpt2" type="text" placeholder="C) şıkkı" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
+                <input id="qNewOpt3" type="text" placeholder="D) şıkkı" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
+                <input id="qNewOpt4" type="text" placeholder="E) şıkkı" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
+                <select id="qNewCorrect" class="rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs font-bold text-emerald-700 dark:border-emerald-700 dark:bg-slate-900 dark:text-emerald-300">
+                  <option value="0">Doğru Cevap: A</option>
+                  <option value="1">Doğru Cevap: B</option>
+                  <option value="2">Doğru Cevap: C</option>
+                  <option value="3">Doğru Cevap: D</option>
+                  <option value="4">Doğru Cevap: E</option>
+                </select>
+              </div>
+              <input id="qNewExpl" type="text" placeholder="Doğru cevabın açıklaması (isteğe bağlı)" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
+              <input id="qNewOzet" type="text" placeholder="İleriye dönük konu özeti / kodlama (isteğe bağlı)" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
+              <div class="flex justify-end">
+                <button id="qSaveNewBtn" type="button" class="rounded-xl bg-emerald-600 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-700 transition">Soruyu Havuza Ekle</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Drop Zone -->
+          <div id="dropZone" class="mt-5 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-indigo-300 bg-indigo-50/50 p-8 text-center transition dark:border-indigo-800 dark:bg-indigo-950/20">
+            <i data-lucide="upload-cloud" class="h-9 w-9 text-indigo-600 dark:text-indigo-400"></i>
+            <p class="mt-3 text-sm font-bold text-slate-800 dark:text-white">JSON soru paketini buraya sürükle ve bırak</p>
+            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Desteklenen alanlar: id, sinav, ders, konu, zorluk, soru, siklar, dogru_cevap, sik_aciklamalari, konu_ozeti</p>
+            <label for="jsonFileInput" class="mt-4 cursor-pointer rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-indigo-700 transition">
+              Dosya Seç (.json)
+            </label>
+            <input id="jsonFileInput" type="file" accept=".json,application/json" class="hidden" />
+          </div>
+
+          <!-- Quick Paste JSON -->
+          <div class="mt-5 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
+            <label for="pasteJsonInput" class="text-xs font-bold text-slate-700 dark:text-slate-200">Veya JSON Metnini Doğrudan Yapıştır</label>
+            <p class="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">Sohbette ürettiğimiz soru listesini dosya indirmeden buraya yapıştırıp tek tıkla havuza ekleyebilirsin.</p>
+            <textarea id="pasteJsonInput" rows="4" placeholder='[{"id":"edb_010","sinav":"AYT","ders":"AYT Edebiyat",...}]' class="mt-2 w-full rounded-xl border border-slate-200 bg-white p-3 font-mono text-xs text-slate-800 placeholder-slate-400 focus:border-indigo-400 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"></textarea>
+            <div class="mt-2 flex justify-end">
+              <button id="pasteJsonBtn" type="button" class="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-700 transition">Yapıştırılan Soruları Ekle</button>
+            </div>
+          </div>
+
+          <!-- Actions -->
+          <div class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <button id="exportJsonBtn" type="button" class="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
+              <i data-lucide="download" class="h-4 w-4"></i>
+              Havuzu Dışa Aktar (.json)
+            </button>
+            <button id="exportBackupBtn" type="button" class="flex items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-950/70">
+              <i data-lucide="archive" class="h-4 w-4"></i>
+              Tam Yedek Al (.json)
+            </button>
+                        <button id="resetProgressBtn" type="button" class="flex items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800 hover:bg-amber-100 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-950/70">
+              <i data-lucide="refresh-cw" class="h-4 w-4"></i>
+              İlerlemeyi &amp; Yanlışları Sıfırla
+            </button>
+            <button id="restoreDefaultsBtn" type="button" class="flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70">
+              <i data-lucide="database-backup" class="h-4 w-4"></i>
+              Varsayılan Sorulara Dön
+            </button>
+            <button id="clearAllPoolSettingsBtn" type="button" class="flex items-center justify-center gap-2 rounded-xl border border-rose-300 bg-rose-600 px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-rose-700 transition">
+              <span>🗑️ Tüm Soru Havuzunu Boşalt</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Question Bank Distribution -->
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <h3 class="text-sm font-bold text-slate-900 dark:text-white">Mevcut Havuz Dağılımı</h3>
+          <div id="poolBreakdown" class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5"></div>
+        </div>
       </section>
     </main>
+
+    <!-- Fixed Mobile Bottom Nav (iPhone Safari PWA Safe-Area Aware) -->
+    <nav id="mobileBottomNav" aria-label="Ana mobil menü" class="mobile-bottom-nav fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 items-stretch border-t border-slate-200/90 bg-white/95 px-1 pt-1.5 shadow-[0_-4px_20px_rgba(15,23,42,0.08)] backdrop-blur md:hidden dark:border-slate-800 dark:bg-slate-900/95">
+      <button data-nav="home" type="button" class="mobile-nav-btn flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-bold transition">
+        <span class="text-lg leading-none">🏠</span>
+        <span>Ana Sayfa</span>
+      </button>
+      <button data-nav="study" type="button" class="mobile-nav-btn flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-bold transition">
+        <span class="text-lg leading-none">📝</span>
+        <span>Çalış</span>
+      </button>
+      <button data-nav="analytics" type="button" class="mobile-nav-btn flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-bold transition">
+        <span class="text-lg leading-none">📊</span>
+        <span>Analiz</span>
+      </button>
+      <button data-nav="errors" type="button" class="mobile-nav-btn relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-bold transition">
+        <span class="text-lg leading-none">📸</span>
+        <span>Hata</span>
+        <span id="mistakesCountBadgeMobile" class="absolute right-2 top-1 rounded-full bg-rose-500 px-1.5 py-0 text-[10px] font-extrabold text-white">0</span>
+      </button>
+      <button data-nav="settings" type="button" class="mobile-nav-btn flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-bold transition">
+        <span class="text-lg leading-none">⚙️</span>
+        <span>Ayarlar</span>
+      </button>
+    </nav>
   </div>
 
   <script>
@@ -1368,7 +1480,9 @@
       eaSim: 'yks_ea_sim_v1',
       mockExams: 'yks_ea_mock_exams_v1',
       geminiApiKey: 'yks_ea_gemini_api_key_v1',
-      geminiModel: 'yks_ea_gemini_model_v1'
+      geminiModel: 'yks_ea_gemini_model_v1',
+      activeTab: 'yks_ea_active_tab_v1',
+      sadeMod: 'yks_ea_sade_mod_v1'
     };
     const CURRENT_SEED_VERSION = 2;
     const DAY_NAMES_TR = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
@@ -2715,6 +2829,9 @@
     let mistakesTab = 'all';
     let matchGame = { timerId: null, remSec: 60, pairs: [], selectedLeft: null, selectedRight: null, matchedIds: new Set(), finished: false };
 
+    const MAIN_TABS = ['home', 'study', 'analytics', 'errors', 'settings'];
+    let activeMainTab = 'home';
+    let activeStudySubTab = 'subjects';
     let currentView = 'home';
     let deferredInstallPrompt = null;
     let quiz = {
@@ -2819,6 +2936,53 @@
       if (window.lucide) lucide.createIcons();
     }
 
+    function syncMistakesBadges(count) {
+      const val = String(Math.max(0, Number(count) || 0));
+      const d = document.getElementById('mistakesCountBadge');
+      const m = document.getElementById('mistakesCountBadgeMobile');
+      if (d) d.textContent = val;
+      if (m) m.textContent = val;
+    }
+
+    function switchStudySubTab(sub = 'subjects') {
+      activeStudySubTab = ['subjects', 'exam', 'flashcards'].includes(sub) ? sub : 'subjects';
+      const map = {
+        subjects: document.getElementById('studySubSubjects'),
+        exam: document.getElementById('studySubExam'),
+        flashcards: document.getElementById('studySubFlashcards')
+      };
+      Object.entries(map).forEach(([k, el]) => {
+        if (el) el.classList.toggle('hidden', k !== activeStudySubTab);
+      });
+      document.querySelectorAll('.study-sub-btn').forEach(btn => {
+        const active = btn.dataset.studySub === activeStudySubTab;
+        btn.className = 'study-sub-btn min-h-[44px] rounded-xl px-4 py-2 text-sm font-bold transition ' +
+          (active
+            ? 'bg-indigo-600 text-white shadow-sm'
+            : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700');
+      });
+      if (activeStudySubTab === 'exam') renderExamHistory();
+      if (activeStudySubTab === 'flashcards') renderFlashcard();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function updateNavButtonStyles(tab) {
+      document.querySelectorAll('#desktopMainNav .nav-btn').forEach(btn => {
+        const active = btn.dataset.nav === tab;
+        btn.className = 'nav-btn flex min-h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-bold transition ' +
+          (active
+            ? 'bg-indigo-600 text-white shadow-sm'
+            : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800');
+      });
+      document.querySelectorAll('#mobileBottomNav .mobile-nav-btn').forEach(btn => {
+        const active = btn.dataset.nav === tab;
+        btn.className = 'mobile-nav-btn relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-bold transition ' +
+          (active
+            ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300'
+            : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800/70');
+      });
+    }
+
     function setActiveView(view, force = false) {
       if (!force && currentView === 'quiz' && view !== 'quiz' && quiz.active && quiz.mode === 'exam') {
         openConfirm('Denemeden Çıkılsın mı?', 'Süreli deneme devam ediyor. Şimdi çıkarsan bu oturum kaydedilmeden sonlanacak.', () => {
@@ -2839,28 +3003,86 @@
         clearInterval(matchGame.timerId);
         matchGame.timerId = null;
       }
-      currentView = view;
+
+      // Map legacy view names onto the 5 main tabs
+      let nextTab = 'home';
+      if (view === 'quiz' || view === 'exam' || view === 'flashcards' || view === 'study') nextTab = 'study';
+      else if (view === 'analytics' || view === 'schedule') nextTab = 'analytics';
+      else if (view === 'errors' || view === 'mistakes') nextTab = 'errors';
+      else if (view === 'settings') nextTab = 'settings';
+      else nextTab = 'home';
+
+      activeMainTab = nextTab;
+      currentView = (view === 'mistakes') ? 'errors' : (view === 'schedule' ? 'analytics' : view);
+      try { localStorage.setItem(STORAGE_KEYS.activeTab, activeMainTab); } catch (e) {}
+
       document.querySelectorAll('.view-section').forEach(s => s.classList.add('hidden'));
-      const target = document.getElementById(`view-${view}`);
-      if (target) target.classList.remove('hidden');
+      const activeSection = document.getElementById(`view-${activeMainTab}`);
+      if (activeSection) activeSection.classList.remove('hidden');
 
-      document.querySelectorAll('.nav-btn').forEach(btn => {
-        const active = btn.dataset.nav === view || (view === 'quiz' && quiz.mode === 'exam' && btn.dataset.nav === 'exam');
-        btn.className = 'nav-btn flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold transition ' +
-          (active
-            ? 'bg-indigo-600 text-white shadow-sm'
-            : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800');
-      });
+      const studyLobby = document.getElementById('studyLobby');
+      const quizEl = document.getElementById('view-quiz');
+      if (activeMainTab === 'study') {
+        if (view === 'quiz') {
+          if (studyLobby) studyLobby.classList.add('hidden');
+          if (quizEl) quizEl.classList.remove('hidden');
+        } else {
+          if (studyLobby) studyLobby.classList.remove('hidden');
+          if (quizEl) quizEl.classList.add('hidden');
+          if (view === 'exam') switchStudySubTab('exam');
+          else if (view === 'flashcards') switchStudySubTab('flashcards');
+          else switchStudySubTab(activeStudySubTab || 'subjects');
+        }
+      }
 
-      if (view === 'home') renderHome();
-      if (view === 'mistakes') renderMistakes();
-      if (view === 'flashcards') renderFlashcard();
-      if (view === 'exam') renderExamHistory();
-      if (view === 'schedule') renderSchedule();
-      if (view === 'analytics') renderAnalytics();
-      if (view === 'settings') renderSettings();
+      updateNavButtonStyles(activeMainTab);
+
+      if (activeMainTab === 'home') renderHome();
+      if (activeMainTab === 'errors') renderMistakes();
+      if (activeMainTab === 'analytics') { renderAnalytics(); renderSchedule(); }
+      if (activeMainTab === 'settings') renderSettings();
+      if (activeMainTab === 'study' && view === 'study') renderHome();
       if (window.lucide) lucide.createIcons();
     }
+
+    function switchTab(tab) {
+      const target = MAIN_TABS.includes(tab) ? tab : 'home';
+      setActiveView(target);
+      return target;
+    }
+
+    function getActiveTab() {
+      return activeMainTab;
+    }
+
+    function isSadeMod() {
+      try { return localStorage.getItem(STORAGE_KEYS.sadeMod) === '1'; } catch (e) { return false; }
+    }
+
+    function applySadeMod(enabled) {
+      const on = !!enabled;
+      document.body.classList.toggle('sade-mod-active', on);
+      try { localStorage.setItem(STORAGE_KEYS.sadeMod, on ? '1' : '0'); } catch (e) {}
+      const btn = document.getElementById('sadeModToggleBtn');
+      if (btn) {
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        btn.innerHTML = `<span>${on ? '🧘 Sade Mod: Açık' : '🧘 Sade Mod'}</span>`;
+      }
+      return on;
+    }
+
+    function toggleSadeMod() {
+      return applySadeMod(!isSadeMod());
+    }
+
+    window.YksApp = {
+      version: 16,
+      STORAGE_PREFIX: 'yks_ea_',
+      switchTab,
+      getActiveTab,
+      isSadeMod,
+      toggleSadeMod
+    };
 
     // --- HOME RENDER ---
     function getTodayStr() { return formatLocalDate(new Date()); }
@@ -2915,7 +3137,9 @@
       document.getElementById('statNet').textContent = net.toFixed(2);
 
       const mCount = Object.keys(mistakes).filter(id => questions.some(q => q.id === id)).length;
-      document.getElementById('mistakesCountBadge').textContent = mCount;
+      syncMistakesBadges(mCount);
+      const qfMeta = document.getElementById('quickFiveMeta');
+      if (qfMeta) qfMeta.textContent = questions.length > 0 ? `${questions.length} soru hazır` : 'Havuz boş';
       document.getElementById('summaryMistakes').textContent = `${mCount} soru`;
       const allCards = getAllFlashcards();
       const knownCount = allCards.filter(c => knownCards[c.id]).length;
@@ -3437,7 +3661,7 @@
       recordAnswerOutcome(q, optIdx, quiz.mode === 'blitz');
       saveJSON(STORAGE_KEYS.stats, stats);
       saveJSON(STORAGE_KEYS.mistakes, mistakes);
-      document.getElementById('mistakesCountBadge').textContent = Object.keys(mistakes).filter(id => questions.some(x => x.id === id)).length;
+      syncMistakesBadges(Object.keys(mistakes).filter(id => questions.some(x => x.id === id)).length);
 
       if (quiz.mode === 'blitz') {
         if (optIdx === q.dogru_cevap) {
@@ -3479,7 +3703,7 @@
         });
         saveJSON(STORAGE_KEYS.stats, stats);
         saveJSON(STORAGE_KEYS.mistakes, mistakes);
-        document.getElementById('mistakesCountBadge').textContent = Object.keys(mistakes).filter(id => questions.some(x => x.id === id)).length;
+        syncMistakesBadges(Object.keys(mistakes).filter(id => questions.some(x => x.id === id)).length);
       }
 
       const total = quiz.items.length;
@@ -3569,7 +3793,7 @@
       });
 
       const totalMistakesCount = Object.keys(mistakes).filter(id => questions.some(x => x.id === id)).length;
-      document.getElementById('mistakesCountBadge').textContent = totalMistakesCount;
+      syncMistakesBadges(totalMistakesCount);
 
       let items = [];
       if (mistakesTab === 'starred') {
@@ -6950,7 +7174,6 @@ ${extractedText}`;
       saveJSON(STORAGE_KEYS.questions, questions);
       pastPdfPreviewItems = [];
       document.getElementById('pastPdfPreviewWrap').classList.add('hidden');
-      document.getElementById('pastPdfImportPanel').classList.add('hidden');
       renderSettings();
       renderHome();
       const dupTxt = duplicateCount > 0 ? ` (${duplicateCount} mükerrer atlandı)` : '';
@@ -6960,12 +7183,33 @@ ${extractedText}`;
     // --- EVENT LISTENERS ---
     function bindEvents() {
       document.getElementById('brandHomeBtn').addEventListener('click', () => setActiveView('home'));
+      document.getElementById('sadeModToggleBtn').addEventListener('click', () => {
+        const on = toggleSadeMod();
+        showToast(on ? '🧘 Sade Mod açıldı — sadece temel odak kartları gösteriliyor.' : 'Sade Mod kapatıldı — tüm bölümler görünür.', 'info');
+      });
       document.getElementById('themeToggleBtn').addEventListener('click', () => {
         applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark');
       });
 
-      document.querySelectorAll('.nav-btn').forEach(btn => {
+      document.querySelectorAll('.nav-btn, .mobile-nav-btn').forEach(btn => {
         btn.addEventListener('click', () => setActiveView(btn.dataset.nav));
+      });
+      document.querySelectorAll('.study-sub-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentView = btn.dataset.studySub === 'subjects' ? 'study' : btn.dataset.studySub;
+          switchStudySubTab(btn.dataset.studySub);
+        });
+      });
+      document.getElementById('studyOpenAiGenBtn').addEventListener('click', () => openAiGenModal({ tab: 'single' }));
+      document.getElementById('studyOpenMarathonBtn').addEventListener('click', () => openAiGenModal({ tab: 'marathon' }));
+      document.getElementById('settingsOpenMarathonBtn').addEventListener('click', () => openAiGenModal({ tab: 'marathon' }));
+      document.getElementById('quickFiveBtn').addEventListener('click', () => {
+        if (!questions || questions.length === 0) {
+          showToast("Havuzda soru yok — PDF'ten çıkmış soru yükle veya AI ile soru üret.", 'info');
+          return;
+        }
+        const items = shuffle(questions).slice(0, Math.min(5, questions.length));
+        startQuiz({ mode: 'practice', title: '⚡ Hızlı 5 Soru', items, durationMin: 0 });
       });
 
       document.getElementById('confirmCancelBtn').addEventListener('click', closeConfirm);
@@ -7489,8 +7733,13 @@ ${extractedText}`;
         startQuiz({ mode: 'practice', title: `🏛️ ${titleParts.join(' · ')}`, items: shuffle(pool), durationMin: 0 });
       });
       document.getElementById('pastPdfToggleBtn').addEventListener('click', () => {
-        document.getElementById('pastPdfImportPanel').classList.toggle('hidden');
-        updatePastPdfModeUI();
+        switchTab('settings');
+        const panel = document.getElementById('pastPdfImportPanel');
+        if (panel) {
+          panel.classList.remove('hidden');
+          updatePastPdfModeUI();
+          setTimeout(() => panel.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+        }
       });
       document.getElementById('pastPdfModeAuto').addEventListener('change', updatePastPdfModeUI);
       document.getElementById('pastPdfModeManual').addEventListener('change', updatePastPdfModeUI);
@@ -7569,10 +7818,16 @@ ${extractedText}`;
     window.addEventListener('DOMContentLoaded', () => {
       const savedTheme = loadJSON(STORAGE_KEYS.theme, 'light');
       applyTheme(savedTheme);
+      applySadeMod(isSadeMod());
       updateCountdown();
       updatePomoUI();
       bindEvents();
-      setActiveView('home');
+      let initialTab = 'home';
+      try {
+        const storedTab = localStorage.getItem(STORAGE_KEYS.activeTab);
+        if (MAIN_TABS.includes(storedTab)) initialTab = storedTab;
+      } catch (e) {}
+      setActiveView(initialTab, true);
     });
   </script>
 

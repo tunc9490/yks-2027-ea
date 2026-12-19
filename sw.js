@@ -1,4 +1,4 @@
-const CACHE_NAME = 'yks-ea-2027-v15';
+const CACHE_NAME = 'yks-ea-2027-v16';
 const CORE_ASSETS = [
   './',
   './index.html',

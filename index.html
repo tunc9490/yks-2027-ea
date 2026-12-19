@@ -148,8 +148,9 @@
               <select id="marathonTargetCount" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
                 <option value="50">50 soru (10 tur)</option>
                 <option value="100">100 soru (20 tur)</option>
-                <option value="150" selected>150 soru (30 tur)</option>
-                <option value="200">200 soru (40 tur)</option>
+                <option value="250" selected>250 soru (50 tur)</option>
+                <option value="500">500 soru (100 tur)</option>
+                <option value="1000">1000 soru (200 tur • Maks)</option>
               </select>
             </label>
             <label class="block">
@@ -180,7 +181,7 @@
           <!-- Live Marathon Progress -->
           <div id="marathonStatusBox" class="rounded-xl border border-slate-200 bg-slate-50/90 p-3 dark:border-slate-700 dark:bg-slate-800/60">
             <div class="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-800 dark:text-slate-100">
-              <span id="marathonStatusText">Üretilen: 0 / 150 • Hazır</span>
+              <span id="marathonStatusText">Üretilen: 0 / 250 • Hazır</span>
               <span id="marathonPercentText" class="tabular-nums text-indigo-600 dark:text-indigo-300">%0</span>
             </div>
             <div class="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
@@ -5443,7 +5444,7 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
     }
 
     async function runQuestionMarathon({
-      targetCount = 150,
+      targetCount = 250,
       subjectScope = 'all',
       delaySec = 45,
       includeVisuals = true,
@@ -5458,7 +5459,7 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
       isStopped = () => false,
       randomFn = Math.random
     } = {}) {
-      const target = Math.max(5, Number(targetCount) || 150);
+      const target = Math.min(1000, Math.max(5, Number(targetCount) || 250));
       const waitSec = Math.max(0, Number(delaySec) || 45);
       const planner = createMarathonRotationPlanner(subjectScope, randomFn);
       let producedCount = 0;
@@ -5639,7 +5640,7 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
         return;
       }
 
-      const targetCount = Number(document.getElementById('marathonTargetCount')?.value) || 150;
+      const targetCount = Math.min(1000, Number(document.getElementById('marathonTargetCount')?.value) || 250);
       const subjectScope = document.getElementById('marathonSubjectScope')?.value || 'all';
       const delaySec = Number(document.getElementById('marathonDelaySec')?.value) || 45;
       const includeVisuals = !!document.getElementById('marathonIncludeVisuals')?.checked;

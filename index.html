@@ -116,6 +116,10 @@
             <option value="zor">Zor</option>
           </select>
         </label>
+        <label class="flex cursor-pointer items-start gap-2 rounded-xl border border-indigo-200/70 bg-indigo-50/50 px-3 py-2 text-[11px] font-semibold text-indigo-800 dark:border-indigo-900/50 dark:bg-indigo-950/30 dark:text-indigo-200">
+          <input id="aiGenIncludeVisuals" type="checkbox" checked class="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+          <span>📊 Görselli / grafikli sorular da üret (Coğrafya/Sosyal grafik, piramit, şema)</span>
+        </label>
         <p id="aiGenRefInfo" class="rounded-xl border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-[11px] font-semibold text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">📌 Referans: 2027 YKS Müfredatı &amp; ÖSYM Standartları</p>
         <p id="aiGenStatus" class="hidden rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300"></p>
       </div>
@@ -123,6 +127,14 @@
         <button id="aiGenCancelBtn" type="button" class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">Vazgeç</button>
         <button id="aiGenSubmitBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:from-violet-700 hover:to-indigo-700 transition">✨ 5 Özgün Soru Üret</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Full-Screen Question Image Zoom Modal -->
+  <div id="imageZoomModal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-950/85 p-4 backdrop-blur-sm">
+    <div class="relative flex max-h-[92vh] w-[min(92vw,960px)] flex-col items-center">
+      <button id="imageZoomCloseBtn" type="button" aria-label="Görseli Kapat" class="mb-2 self-end rounded-xl bg-white/95 px-3 py-1.5 text-xs font-extrabold text-slate-900 shadow-lg hover:bg-white transition">✕ Kapat</button>
+      <img id="imageZoomTarget" src="" alt="Soru görseli" class="max-h-[84vh] w-full max-w-[92vw] rounded-2xl border border-white/20 bg-white object-contain shadow-2xl" />
     </div>
   </div>
 
@@ -426,6 +438,10 @@
                 <input id="pastPdfSkipParagraphs" type="checkbox" checked class="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
                 <span>TYT Türkçe'de paragraf sorularını atla (sadece Dil Bilgisi al)</span>
               </label>
+              <label class="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-amber-800 dark:text-amber-300">
+                <input id="pastPdfIncludeVisuals" type="checkbox" checked class="h-3.5 w-3.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
+                <span>Görselli soruları (harita, grafik, şekil) da al</span>
+              </label>
             </div>
 
             <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -480,6 +496,8 @@
                 <div id="pastPdfProgressBar" class="h-full rounded-full bg-gradient-to-r from-violet-600 to-indigo-600 transition-all duration-300" style="width: 0%"></div>
               </div>
             </div>
+
+            <p id="pastPdfHeaderDiag" class="mt-2 hidden rounded-xl border border-amber-200/80 bg-amber-50/70 px-3 py-2 font-mono text-[11px] text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200"></p>
 
             <!-- Preview List -->
             <div id="pastPdfPreviewWrap" class="mt-4 hidden space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
@@ -569,6 +587,13 @@
                 <i data-lucide="star" class="h-4 w-4"></i>
               </button>
             </div>
+          </div>
+
+          <div id="qImageWrap" class="mt-4 hidden">
+            <button id="qImageZoomBtn" type="button" class="group relative mx-auto block w-full max-w-2xl overflow-hidden rounded-xl border border-slate-200 bg-white p-2 shadow-sm transition hover:border-indigo-400 dark:border-slate-700">
+              <img id="qImageEl" src="" alt="Soru görseli" class="mx-auto max-h-80 w-full object-contain rounded-lg" />
+              <span class="mt-1.5 block text-center text-[11px] font-semibold text-slate-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400">🔍 Büyütmek için görsele tıkla</span>
+            </button>
           </div>
 
           <p id="qText" class="mt-5 text-base sm:text-lg font-semibold leading-relaxed text-slate-900 dark:text-white"></p>
@@ -2103,6 +2128,196 @@
       try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
     }
 
+    // --- INDEXEDDB QUESTION MEDIA STORE (yks_ea_media_v1 / question_images) ---
+    const MEDIA_DB_NAME = 'yks_ea_media_v1';
+    const MEDIA_STORE_NAME = 'question_images';
+    let mediaDbPromise = null;
+
+    function openQuestionMediaDB() {
+      if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+      if (mediaDbPromise) return mediaDbPromise;
+      mediaDbPromise = new Promise((resolve) => {
+        try {
+          const req = indexedDB.open(MEDIA_DB_NAME, 1);
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(MEDIA_STORE_NAME)) {
+              db.createObjectStore(MEDIA_STORE_NAME);
+            }
+          };
+          req.onsuccess = (e) => resolve(e.target.result);
+          req.onerror = () => resolve(null);
+        } catch (err) {
+          resolve(null);
+        }
+      });
+      return mediaDbPromise;
+    }
+
+    async function saveQuestionImage(questionId, dataUrl) {
+      if (!questionId || !dataUrl) return false;
+      const db = await openQuestionMediaDB();
+      if (!db) return false;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction(MEDIA_STORE_NAME, 'readwrite');
+          tx.objectStore(MEDIA_STORE_NAME).put(dataUrl, String(questionId));
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        } catch (err) {
+          resolve(false);
+        }
+      });
+    }
+
+    async function getQuestionImage(questionId) {
+      if (!questionId) return null;
+      const db = await openQuestionMediaDB();
+      if (!db) return null;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction(MEDIA_STORE_NAME, 'readonly');
+          const req = tx.objectStore(MEDIA_STORE_NAME).get(String(questionId));
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        } catch (err) {
+          resolve(null);
+        }
+      });
+    }
+
+    async function deleteQuestionImage(questionId) {
+      if (!questionId) return false;
+      const db = await openQuestionMediaDB();
+      if (!db) return false;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction(MEDIA_STORE_NAME, 'readwrite');
+          tx.objectStore(MEDIA_STORE_NAME).delete(String(questionId));
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        } catch (err) {
+          resolve(false);
+        }
+      });
+    }
+
+    async function clearAllQuestionImages() {
+      const db = await openQuestionMediaDB();
+      if (!db) return false;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction(MEDIA_STORE_NAME, 'readwrite');
+          tx.objectStore(MEDIA_STORE_NAME).clear();
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        } catch (err) {
+          resolve(false);
+        }
+      });
+    }
+
+    // --- STRICT WHITELIST SVG SANITIZER (XSS PROTECTION) ---
+    const SAFE_SVG_TAGS = new Set([
+      'svg', 'g', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon',
+      'path', 'text', 'tspan', 'defs', 'marker', 'title'
+    ]);
+    const SAFE_SVG_ATTRS = new Set([
+      'xmlns', 'viewbox', 'width', 'height', 'x', 'y', 'x1', 'y1', 'x2', 'y2',
+      'cx', 'cy', 'r', 'rx', 'ry', 'd', 'points', 'fill', 'fill-opacity',
+      'stroke', 'stroke-width', 'stroke-dasharray', 'stroke-linecap',
+      'stroke-linejoin', 'stroke-opacity', 'opacity', 'transform',
+      'font-family', 'font-size', 'font-weight', 'text-anchor',
+      'dominant-baseline', 'dx', 'dy', 'id', 'markerwidth', 'markerheight',
+      'refx', 'refy', 'orient', 'marker-end', 'marker-start', 'preserveaspectratio'
+    ]);
+
+    function sanitizeQuestionSvg(rawSvg) {
+      if (typeof rawSvg !== 'string') return null;
+      let s = rawSvg.trim();
+      if (!s) return null;
+
+      // Strip dangerous block tags completely
+      s = s
+        .replace(/<!--[\s\S]*?-->/g, '')
+        .replace(/<\?[\s\S]*?\?>/g, '')
+        .replace(/<!DOCTYPE[\s\S]*?>/gi, '')
+        .replace(/<\s*(script|foreignObject|iframe|object|embed|style|image|a)\b[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
+        .replace(/<\s*(script|foreignObject|iframe|object|embed|style|image|a)\b[^>]*\/?>/gi, '');
+
+      const svgMatch = s.match(/<svg\b[\s\S]*<\/svg>/i);
+      if (!svgMatch) return null;
+      let svgBody = svgMatch[0];
+
+      // Rebuild only whitelisted tags and safe attributes
+      const sanitized = svgBody.replace(/<\/?([a-zA-Z][\w:-]*)([^>]*)>/g, (full, tagName, attrStr) => {
+        const lowerTag = tagName.toLowerCase();
+        if (!SAFE_SVG_TAGS.has(lowerTag)) return '';
+        if (full.startsWith('</')) return `</${lowerTag}>`;
+
+        const selfClosing = /\/\s*>$/.test(full);
+        const cleanAttrs = [];
+        const attrRegex = /([a-zA-Z_:][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/g;
+        let m;
+        while ((m = attrRegex.exec(attrStr || '')) !== null) {
+          const rawName = m[1].toLowerCase();
+          const val = (m[2] ?? m[3] ?? m[4] ?? '').trim();
+          if (rawName.startsWith('on')) continue;
+          if (rawName === 'href' || rawName === 'xlink:href') continue;
+          if (!SAFE_SVG_ATTRS.has(rawName)) continue;
+          if (/javascript:|vbscript:|data:|https?:|\/\/|expression\s*\(|@import|url\s*\(\s*['"]?\s*(?:https?:|\/\/|data:|javascript:)/i.test(val)) {
+            continue;
+          }
+          const canonicalName = rawName === 'viewbox' ? 'viewBox'
+            : rawName === 'markerwidth' ? 'markerWidth'
+            : rawName === 'markerheight' ? 'markerHeight'
+            : rawName === 'refx' ? 'refX'
+            : rawName === 'refy' ? 'refY'
+            : rawName === 'preserveaspectratio' ? 'preserveAspectRatio'
+            : rawName;
+          const safeVal = val.replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          cleanAttrs.push(`${canonicalName}="${safeVal}"`);
+        }
+
+        if (lowerTag === 'svg') {
+          if (!cleanAttrs.some(a => a.startsWith('xmlns='))) cleanAttrs.unshift('xmlns="http://www.w3.org/2000/svg"');
+          if (!cleanAttrs.some(a => a.startsWith('viewBox='))) cleanAttrs.push('viewBox="0 0 600 340"');
+          if (!cleanAttrs.some(a => a.startsWith('width='))) cleanAttrs.push('width="600"');
+          if (!cleanAttrs.some(a => a.startsWith('height='))) cleanAttrs.push('height="340"');
+        }
+        const joined = cleanAttrs.length > 0 ? ' ' + cleanAttrs.join(' ') : '';
+        return selfClosing ? `<${lowerTag}${joined}/>` : `<${lowerTag}${joined}>`;
+      });
+
+      if (!/^<svg\b/i.test(sanitized) || !/<\/svg>$/i.test(sanitized)) return null;
+      if (/on\w+\s*=|javascript:|<script|<foreignObject|<iframe/i.test(sanitized)) return null;
+      return sanitized;
+    }
+
+    function svgToSafeDataUrl(cleanSvg) {
+      if (!cleanSvg) return null;
+      return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(cleanSvg)}`;
+    }
+
+    function openImageZoom(src) {
+      if (!src) return;
+      const modal = document.getElementById('imageZoomModal');
+      const img = document.getElementById('imageZoomTarget');
+      if (!modal || !img) return;
+      img.src = src;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeImageZoom() {
+      const modal = document.getElementById('imageZoomModal');
+      const img = document.getElementById('imageZoomTarget');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      if (img) img.src = '';
+    }
+
     // App State
     let questions = loadJSON(STORAGE_KEYS.questions, null);
     if (!Array.isArray(questions) || questions.length === 0) {
@@ -2672,6 +2887,25 @@
           : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
       );
 
+      const imgWrap = document.getElementById('qImageWrap');
+      const imgEl = document.getElementById('qImageEl');
+      if (imgWrap && imgEl) {
+        imgWrap.dataset.activeQid = String(q.id || '');
+        if (q.has_gorsel) {
+          imgEl.src = '';
+          imgWrap.classList.add('hidden');
+          getQuestionImage(q.id).then((dataUrl) => {
+            if (imgWrap.dataset.activeQid !== String(q.id || '')) return;
+            if (dataUrl) {
+              imgEl.src = dataUrl;
+              imgWrap.classList.remove('hidden');
+            }
+          });
+        } else {
+          imgEl.src = '';
+          imgWrap.classList.add('hidden');
+        }
+      }
       document.getElementById('qText').textContent = q.soru;
       document.getElementById('qSourceNote').textContent = q.kaynak_not ? `Kaynak: ${q.kaynak_not}` : 'MEB & TDK uyumlu özgün soru';
       const starBtn = document.getElementById('qStarBtn');
@@ -3281,6 +3515,19 @@
             konu: q.konu || 'Genel',
             zorluk: ['kolay', 'orta', 'zor'].includes(q.zorluk) ? q.zorluk : 'orta'
           });
+          // Store inline SVG or safe image Data URL in IndexedDB only (keep localStorage lean)
+          if (typeof clean.gorsel_svg === 'string' && clean.gorsel_svg.trim()) {
+            const safeSvg = sanitizeQuestionSvg(clean.gorsel_svg);
+            if (safeSvg) {
+              clean.has_gorsel = true;
+              saveQuestionImage(clean.id, svgToSafeDataUrl(safeSvg));
+            }
+            delete clean.gorsel_svg;
+          } else if (typeof clean.gorsel_data_url === 'string' && /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(clean.gorsel_data_url.trim())) {
+            clean.has_gorsel = true;
+            saveQuestionImage(clean.id, clean.gorsel_data_url.trim());
+            delete clean.gorsel_data_url;
+          }
           const idx = questions.findIndex(x => x.id === clean.id);
           if (idx >= 0) { questions[idx] = clean; updated++; }
           else { questions.push(clean); added++; }
@@ -4284,7 +4531,7 @@
           return sIdx === ans ? 'Doğru cevap.' : 'Bu seçenek sorunun aradığı bilgiyi karşılamıyor.';
         });
 
-        validated.push({
+        const item = {
           id: `ai_${baseTs}_${idx}`,
           sinav,
           ders,
@@ -4297,7 +4544,16 @@
           dogru_cevap: ans,
           sik_aciklamalari,
           konu_ozeti: typeof q.konu_ozeti === 'string' ? q.konu_ozeti.trim() : ''
-        });
+        };
+
+        if (typeof q.gorsel_svg === 'string' && q.gorsel_svg.trim()) {
+          const safeSvg = sanitizeQuestionSvg(q.gorsel_svg);
+          if (safeSvg) {
+            item.has_gorsel = true;
+            item._tempImageDataUrl = svgToSafeDataUrl(safeSvg);
+          }
+        }
+        validated.push(item);
       });
 
       if (validated.length === 0) {
@@ -4369,7 +4625,7 @@
       return { refs: [], scope: 'none' };
     }
 
-    function buildAiQuestionPrompt({ sinav, targetDers, targetKonu, zorluk, pastRefs = [] }) {
+    function buildAiQuestionPrompt({ sinav, targetDers, targetKonu, zorluk, pastRefs = [], includeVisuals = true }) {
       let refSection = '';
       if (pastRefs.length > 0) {
         const examples = pastRefs.map((q, idx) => {
@@ -4382,6 +4638,18 @@
 ${examples}`;
       }
 
+      const visualRule = includeVisuals
+        ? `
+
+GÖRSELLİ / GRAFİKLİ SORU KURALI (SVG):
+- Üretilen 5 sorudan konuya uygun olan **en az 1–2 tanesini** ÖSYM tarzı görselli soru olarak hazırla:
+  * AYT Coğrafya-1 ve TYT Sosyal Coğrafya'da: aylık sıcaklık-yağış iklim grafiği, nüfus piramidi, basınç/rüzgâr/yağış şeması, sektörel dağılım sütun/pasta grafiği.
+  * Tarih / Edebiyat / Felsefe'de uygunsa: kronoloji şeması, kavram tablosu veya karşılaştırma şeması.
+- Görselli sorularda "gorsel_svg" alanında geçerli, kendinden \`viewBox="0 0 600 340"\` ve beyaz/açık arka planlı (\`<rect width="600" height="340" fill="#ffffff"/>\`), okunaklı Türkçe etiketli, soru metni ve doğru cevapla **matematiksel/bilgisel olarak %100 tutarlı** saf \`<svg>...</svg>\` kodu döndür.
+- Kesinlikle \`<script>\`, \`<foreignObject>\`, \`<iframe>\`, \`on*\` olayı veya dış URL/bağlantı kullanma; yalnızca temel SVG etiketleri (\`svg, g, rect, circle, ellipse, line, polyline, polygon, path, text, tspan, defs, marker, title\`) kullan.
+- Görselsiz sorularda \`"gorsel_svg": null\` ver.`
+        : '\n- Tüm sorularda `"gorsel_svg": null` döndür.';
+
       return `Sen deneyimli bir ÖSYM & MEB 2027 YKS Eşit Ağırlık soru yazarısın.
 MÜFREDAT SINIRI (ÇOK ÖNEMLİ):
 - Yalnızca **2027 YKS** kapsamındaki güncel **2026-2027 MEB mevcut 12. sınıf müfredatına** bağlı kal (2028'de geçilecek Türkiye Yüzyılı Maarif Modeli'ne DEĞİL, 2027 YKS güncel kazanımlarına uy).
@@ -4392,7 +4660,7 @@ Aşağıdaki kriterlere göre TAM OLARAK 5 adet özgün, bilgi ve yorum gücü y
 - Sınav: ${sinav}
 - Ders: ${targetDers}
 - Hedef Konu(lar): ${targetKonu}
-- Zorluk: ${zorluk}${refSection}
+- Zorluk: ${zorluk}${refSection}${visualRule}
 
 ÇIKTI KURALI: Yalnızca geçerli bir JSON dizisi ([...]) döndür. Her eleman şu alanlara sahip olsun:
 {
@@ -4407,7 +4675,8 @@ Aşağıdaki kriterlere göre TAM OLARAK 5 adet özgün, bilgi ve yorum gücü y
   "siklar": ["A şıkkı metni (harf öneki olmadan)", "B şıkkı metni", "C şıkkı metni", "D şıkkı metni", "E şıkkı metni"],
   "dogru_cevap": 0,
   "sik_aciklamalari": ["A açıklaması", "B açıklaması", "C açıklaması", "D açıklaması", "E açıklaması"],
-  "konu_ozeti": "Tek cümlelik akılda kalıcı özet"
+  "konu_ozeti": "Tek cümlelik akılda kalıcı özet",
+  "gorsel_svg": null
 }
 Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 arası tam sayı, "sik_aciklamalari" dizisinde her şık için ayrı açıklama olsun.`;
     }
@@ -4481,7 +4750,7 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
       modal.classList.remove('flex');
     }
 
-    async function generateAiQuestions({ ders, konu, zorluk = 'orta', buttonEl = null } = {}) {
+    async function generateAiQuestions({ ders, konu, zorluk = 'orta', includeVisuals = null, buttonEl = null } = {}) {
       const apiKey = getGeminiApiKey();
       if (!apiKey) {
         showToast('AI soru üretmek için önce Gemini API anahtarını kaydet.', 'info');
@@ -4491,6 +4760,9 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
         return;
       }
 
+      const useVisuals = includeVisuals !== null
+        ? !!includeVisuals
+        : (document.getElementById('aiGenIncludeVisuals') ? !!document.getElementById('aiGenIncludeVisuals').checked : true);
       const model = getGeminiModel();
       const { targetDers, targetKonu } = resolveAiTarget(ders, konu);
       const { refs: pastRefs } = selectPastExamStyleReferences(questions, targetDers, targetKonu);
@@ -4500,7 +4772,7 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
 
       setButtonLoading(buttonEl, true, 'Sorular hazırlanıyor...');
       try {
-        const prompt = buildAiQuestionPrompt({ sinav, targetDers, targetKonu, zorluk, pastRefs });
+        const prompt = buildAiQuestionPrompt({ sinav, targetDers, targetKonu, zorluk, pastRefs, includeVisuals: useVisuals });
 
         const rawText = await callGeminiGenerateContent(apiKey, model, {
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
@@ -4511,16 +4783,27 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
         });
 
         const validated = validateAiQuestionsPayload(rawText, targetDers, targetKonu, zorluk);
-        questions.push(...validated);
+        const cleanToSave = [];
+        for (const q of validated) {
+          const tempUrl = q._tempImageDataUrl;
+          delete q._tempImageDataUrl;
+          if (tempUrl && q.has_gorsel) {
+            await saveQuestionImage(q.id, tempUrl);
+          }
+          cleanToSave.push(q);
+        }
+        questions.push(...cleanToSave);
         saveJSON(STORAGE_KEYS.questions, questions);
         renderSettings();
         renderHome();
         closeAiGenModal();
-        showToast(`${validated.length} yeni soru üretildi!`, 'success');
+        const visualCnt = cleanToSave.filter(q => q.has_gorsel).length;
+        const visNote = visualCnt > 0 ? ` (${visualCnt} görselli)` : '';
+        showToast(`${cleanToSave.length} yeni soru üretildi${visNote}!`, 'success');
         startQuiz({
           mode: 'practice',
           title: `✨ AI Testi: ${targetKonu.slice(0, 32)}`,
-          items: validated,
+          items: cleanToSave,
           durationMin: 0
         });
       } catch (err) {
@@ -4625,6 +4908,83 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
       return { rawText, usedModel: fallbackModel };
     }
 
+    const VISUAL_CUE_KEYWORDS = [
+      'HARITA', 'GRAFIK', 'SEKIL', 'TABLO', 'ASAGIDAKI HARITADA',
+      'ASAGIDA BIR', 'NUMARALANDIRILARAK', 'GOSTERILMISTIR', 'VERILMISTIR'
+    ];
+
+    function hasVisualCueKeywords(pageText) {
+      const norm = normalizeTrUpper(pageText || '');
+      if (!norm) return false;
+      return VISUAL_CUE_KEYWORDS.some(kw => norm.includes(kw));
+    }
+
+    function isScannedPdfPages(readPages) {
+      if (!Array.isArray(readPages) || readPages.length === 0) return false;
+      const totalChars = readPages.reduce((sum, p) => sum + String(p?.text || '').replace(/\s+/g, '').length, 0);
+      return (totalChars / readPages.length) < 60;
+    }
+
+    function extractSamplePageHeaders(readPages, limit = 5) {
+      return (readPages || []).slice(0, limit).map(p => {
+        const firstLine = String(p?.text || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean).slice(0, 2).join(' / ');
+        return `Syf ${p.pageNum}: ${firstLine ? firstLine.slice(0, 70) : '(boş / metin yok)'}`;
+      });
+    }
+
+    function normalizeVisualBbox(bbox) {
+      if (!Array.isArray(bbox) || bbox.length !== 4) return null;
+      const nums = bbox.map(v => Number(v));
+      if (nums.some(v => !Number.isFinite(v))) return null;
+      const clamp = (v) => Math.max(0, Math.min(1000, v));
+      const ymin = clamp(Math.min(nums[0], nums[2]));
+      const xmin = clamp(Math.min(nums[1], nums[3]));
+      const ymax = clamp(Math.max(nums[0], nums[2]));
+      const xmax = clamp(Math.max(nums[1], nums[3]));
+      if (ymax - ymin < 20 || xmax - xmin < 20) return null;
+      return [Math.round(ymin), Math.round(xmin), Math.round(ymax), Math.round(xmax)];
+    }
+
+    async function renderPdfPageToCanvas(pdf, pageNum, scale = 1.5) {
+      const page = await pdf.getPage(pageNum);
+      const viewport = page.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.floor(viewport.width));
+      canvas.height = Math.max(1, Math.floor(viewport.height));
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+      const base64 = dataUrl.split(',')[1] || '';
+      return { canvas, dataUrl, base64 };
+    }
+
+    function cropCanvasByVisualBbox(srcCanvas, bbox, maxWidth = 720) {
+      const clean = normalizeVisualBbox(bbox);
+      if (!srcCanvas || !clean) return null;
+      const [ymin, xmin, ymax, xmax] = clean;
+      const w = srcCanvas.width;
+      const h = srcCanvas.height;
+      const padX = (xmax - xmin) * 0.02;
+      const padY = (ymax - ymin) * 0.02;
+      const sy = Math.max(0, Math.floor(((ymin - padY) / 1000) * h));
+      const sx = Math.max(0, Math.floor(((xmin - padX) / 1000) * w));
+      const ey = Math.min(h, Math.ceil(((ymax + padY) / 1000) * h));
+      const ex = Math.min(w, Math.ceil(((xmax + padX) / 1000) * w));
+      const sw = Math.max(1, ex - sx);
+      const sh = Math.max(1, ey - sy);
+      const ratio = sw > maxWidth ? (maxWidth / sw) : 1;
+      const outCanvas = document.createElement('canvas');
+      outCanvas.width = Math.max(1, Math.round(sw * ratio));
+      outCanvas.height = Math.max(1, Math.round(sh * ratio));
+      const ctx = outCanvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, outCanvas.width, outCanvas.height);
+      ctx.drawImage(srcCanvas, sx, sy, sw, sh, 0, 0, outCanvas.width, outCanvas.height);
+      return outCanvas.toDataURL('image/jpeg', 0.82);
+    }
+
     async function processPendingPdfJob(job, {
       apiKey,
       model,
@@ -4632,7 +4992,8 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
       onStatus = () => {},
       waitFn = sleepMs,
       callFn = callGeminiGenerateContent,
-      isAborted = () => false
+      isAborted = () => false,
+      renderPageFn = renderPdfPageToCanvas
     }) {
       const chunks = job.chunks || [];
       for (let i = job.nextChunkIndex; i < chunks.length; i++) {
@@ -4641,17 +5002,36 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
         }
         const chunk = chunks[i];
         const pct = 10 + Math.round((i / chunks.length) * 85);
-        onStatus(pct, `Paket ${i + 1}/${chunks.length} işleniyor (Sayfa ${chunk.startPage}–${chunk.endPage})...`);
-        const chunkText = chunk.pages.map(p => `--- SAYFA ${p.pageNum} ---\n${p.text}`).join('\n\n');
+        const isMultimodal = !!(job.pdfDoc && (job.isScanned || (job.includeVisuals && chunk.pages.some(p => p.hasVisual))));
+        onStatus(pct, `Paket ${i + 1}/${chunks.length} işleniyor (Sayfa ${chunk.startPage}–${chunk.endPage}${isMultimodal ? ' • Görselli' : ''})...`);
+        const chunkText = chunk.pages.map(p => `--- SAYFA ${p.pageNum} ---\n${p.text || '(taranmış sayfa görseli)'}`).join('\n\n');
         const keyForChunk = job.manualAnswerKey || getRelevantAnswerKeySlice(job.autoKeyText || '', chunk.category);
-        const prompt = buildPastExamPdfPrompt(chunkText, job.examLabel, keyForChunk, { skipParagraphs: job.skipParagraphs });
+        const prompt = buildPastExamPdfPrompt(chunkText, job.examLabel, keyForChunk, {
+          skipParagraphs: job.skipParagraphs,
+          includeVisuals: job.includeVisuals,
+          isScanned: job.isScanned
+        });
+
+        const parts = [{ text: prompt }];
+        const canvasByPage = new Map();
+        if (isMultimodal) {
+          for (const pg of chunk.pages) {
+            if (isAborted()) return { completed: false, stopped: true, error: null };
+            const rendered = await renderPageFn(job.pdfDoc, pg.pageNum, 1.5);
+            if (rendered?.canvas) canvasByPage.set(pg.pageNum, rendered.canvas);
+            if (rendered?.base64) {
+              parts.push({ text: `[SAYFA ${pg.pageNum} GÖRSELİ]` });
+              parts.push({ inline_data: { mime_type: 'image/jpeg', data: rendered.base64 } });
+            }
+          }
+        }
 
         try {
           const { rawText } = await callGeminiChunkWithResilience({
             apiKey,
             model,
             payload: {
-              contents: [{ role: 'user', parts: [{ text: prompt }] }],
+              contents: [{ role: 'user', parts }],
               generationConfig: { responseMimeType: 'application/json', temperature: 0.2 }
             },
             onStatus: (msg) => onStatus(pct, msg),
@@ -4663,7 +5043,23 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
           if (rawText) {
             const { questions: chunkQs, skippedVisualCount } = validatePastExamPdfPayload(rawText, job.examLabel);
             job.totalSkippedVisual = (job.totalSkippedVisual || 0) + skippedVisualCount;
-            job.collected.push(...chunkQs.map((q, qIdx) => ({ ...q, id: `cikmis_${Date.now()}_${i}_${qIdx}` })));
+            const enriched = chunkQs.map((q, qIdx) => {
+              const outQ = { ...q, id: `cikmis_${Date.now()}_${i}_${qIdx}` };
+              if (outQ._visualPage && outQ._visualBbox) {
+                const targetCanvas = canvasByPage.get(Number(outQ._visualPage)) || (chunk.pages.length === 1 ? canvasByPage.get(chunk.pages[0].pageNum) : null);
+                if (targetCanvas) {
+                  const croppedUrl = cropCanvasByVisualBbox(targetCanvas, outQ._visualBbox, 720);
+                  if (croppedUrl) {
+                    outQ.has_gorsel = true;
+                    outQ._tempImageDataUrl = croppedUrl;
+                  }
+                }
+              }
+              delete outQ._visualPage;
+              delete outQ._visualBbox;
+              return outQ;
+            });
+            job.collected.push(...enriched);
           }
           job.nextChunkIndex = i + 1;
           onChunkDone(job, i, chunks.length);
@@ -4768,24 +5164,25 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
 
       const norm = normalizeTrUpper(raw);
       const rawLines = raw.split(/\r?\n/).slice(0, 6).join(' ');
-      const header = normalizeTrUpper(rawLines) || norm.slice(0, 320);
+      const trHeader = rawLines.toLocaleUpperCase('tr-TR');
+      const header = normalizeTrUpper(trHeader) || norm.slice(0, 320);
 
       const hasOptions = /\bA\s*\)/.test(raw) && /\bB\s*\)/.test(raw);
       if (pageNum === 1 && !hasOptions) return 'skip';
 
-      // Explicit non-EA / cover / rules pages
-      if (/GENEL ACIKLAMA|SINAVDA UYULACAK KURALLAR|ADAYLARIN DIKKATINE|OPTIK FORM|BASARILAR DILERIZ|TEMEL MATEMATIK|\/MAT\b|MATEMATIK TESTI|FEN BILIMLERI|\/FEN\b|SOSYAL BILIMLER\s*-?\s*2|\/SOS2\b|\/SOS-2\b|YABANCI DIL|\/YDT\b|INGILIZCE TESTI/.test(header)) {
+      // Explicit MSÜ / YKS non-EA / cover / rules pages
+      if (/GENEL ACIKLAMA|SINAVDA UYULACAK KURALLAR|ADAYLARIN DIKKATINE|OPTIK FORM|BASARILAR DILERIZ|MSU\s*\/\s*(TEM|MAT|FEN)\b|\/\s*TEM\b|TEMEL MATEMATIK|\/\s*MAT\b|MATEMATIK TESTI|FEN BILIMLERI|\/\s*FEN\b|SOSYAL BILIMLER\s*-?\s*2|\/\s*SOS\s*-?\s*2\b|\/\s*SOS2\b|YABANCI DIL|\/\s*YDT\b|INGILIZCE TESTI/.test(header)) {
         return 'skip';
       }
 
-      // EA headers
-      if (/TDE\s*-?\s*SOS\s*-?\s*1|TURK DILI VE EDEBIYATI|SOSYAL BILIMLER\s*-?\s*1|\/TDE\b|\/EDB\b/.test(header)) {
+      // EA headers (including MSÜ/TÜR, MSÜ/SOS, 2026-MSÜ/TÜR, 2026-MSÜ/SOS)
+      if (/TDE\s*-?\s*SOS\s*-?\s*1|TURK DILI VE EDEBIYATI|SOSYAL BILIMLER\s*-?\s*1|\/\s*TDE\b|\/\s*EDB\b/.test(header)) {
         return 'ea_tde_sos1';
       }
-      if (/\/TUR\b|TURKCE TESTI|\bTURKCE\b/.test(header)) {
+      if (/MSU\s*\/\s*TUR\b|\/\s*TUR\b|TURKCE TESTI|\bTURKCE\b/.test(header) || /MSÜ\s*\/\s*TÜR/.test(trHeader)) {
         return 'ea_turkce';
       }
-      if (/\/SOS\b|SOSYAL BILIMLER TESTI|\bSOSYAL BILIMLER\b/.test(header) && !/SOSYAL BILIMLER\s*-?\s*2|\/SOS2\b/.test(header)) {
+      if ((/MSU\s*\/\s*SOS\b|\/\s*SOS\b|SOSYAL BILIMLER TESTI|\bSOSYAL BILIMLER\b/.test(header) || /MSÜ\s*\/\s*SOS/.test(trHeader)) && !/SOSYAL BILIMLER\s*-?\s*2|\/\s*SOS2\b/.test(header)) {
         return 'ea_sosyal';
       }
 
@@ -4796,13 +5193,14 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
       return 'skip';
     }
 
-    function chunkEaPages(eaPages, chunkSize = 4) {
-      const size = Math.max(1, Number(chunkSize) || 4);
+    function chunkEaPages(eaPages, defaultSize = 4, visualSize = 2) {
       const chunks = [];
       let current = null;
       for (const p of eaPages || []) {
-        if (!current || current.category !== p.category || current.pages.length >= size) {
-          current = { category: p.category, pages: [p], startPage: p.pageNum, endPage: p.pageNum };
+        const isVis = !!(p.hasVisual || p.category === 'ea_scanned');
+        const maxSize = isVis ? Math.max(1, Number(visualSize) || 2) : Math.max(1, Number(defaultSize) || 4);
+        if (!current || current.category !== p.category || current.isVisualChunk !== isVis || current.pages.length >= maxSize) {
+          current = { category: p.category, isVisualChunk: isVis, pages: [p], startPage: p.pageNum, endPage: p.pageNum };
           chunks.push(current);
         } else {
           current.pages.push(p);
@@ -4839,11 +5237,15 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
         ? `\nCEVAP ANAHTARI (öncelikli ve birebir kullan):\n${answerKeyText.trim()}\n`
         : '\nCevap anahtarı verilmediyse bilgi birikiminle doğru şıkkı (0-4) kesinleştir.\n';
       const paraNote = opts.skipParagraphs
-        ? '\n- ÖNEMLİ FİLTRE: TYT Türkçe testindeki uzun okuduğunu anlama / paragraf / ana düşünce / cümlede anlam sorularını ATLA; yalnızca DİL BİLGİSİ sorularını (Yazım Kuralları, Noktalama İşaretleri, Ses Olayları, Sözcükte Yapı, Sözcük Türleri, Cümlenin Ögeleri, Fiilimsiler, Anlatım Bozukluğu vb.) ve Sosyal / Edebiyat / Tarih-1 / Coğrafya-1 sorularını al.\n'
+        ? '\n- ÖNEMLİ FİLTRE: TYT/MSÜ Türkçe testindeki uzun okuduğunu anlama / paragraf / ana düşünce / cümlede anlam sorularını ATLA; yalnızca DİL BİLGİSİ sorularını (Yazım Kuralları, Noktalama İşaretleri, Ses Olayları, Sözcükte Yapı, Sözcük Türleri, Cümlenin Ögeleri, Fiilimsiler, Anlatım Bozukluğu vb.) ve Sosyal / Edebiyat / Tarih-1 / Coğrafya-1 sorularını al.\n'
         : '';
-      return `Sen YKS Eşit Ağırlık çıkmış soru ayrıştırıcısısın. Aşağıdaki "${examLabel}" PDF metninden metin tabanlı çoktan seçmeli (A-E) soruları çıkar.${ansNote}
+      const visualActive = !!(opts.includeVisuals || opts.isScanned);
+      const visualRule = visualActive
+        ? `1. Her soruyu yalnızca şu 5 dersten birine ata: "AYT Edebiyat", "AYT Tarih-1", "AYT Coğrafya-1", "TYT Dil Bilgisi", "TYT Sosyal". (Sayısal/Matematik/Fen sorularını atla. Harita, grafik, tablo veya şekil içeren EA sorularını ATLAMA — ekli sayfa görsellerine bakarak eksiksiz çıkar ve yalnızca görsel alanının koordinatlarını "visual_page" (sayfa numarası) ile "visual_bbox": [ymin, xmin, ymax, xmax] (0–1000 normalize koordinat) olarak döndür. Görselsiz sorularda "visual_page": null, "visual_bbox": null ver.)`
+        : `1. Her soruyu yalnızca şu 5 dersten birine ata: "AYT Edebiyat", "AYT Tarih-1", "AYT Coğrafya-1", "TYT Dil Bilgisi", "TYT Sosyal". (Eğer sayısal/fen sorusuysa veya harita, grafik, tablo, şekil, görsel gerektirdiği için metinden tek başına çözülemiyorsa o soruyu ATLA ve "skipped_visual_count" sayacını 1 artır.)`;
+      return `Sen YKS & MSÜ Eşit Ağırlık çıkmış soru ayrıştırıcısısın. Aşağıdaki "${examLabel}" PDF ${opts.isScanned ? 'görsellerinden' : 'metninden (ve ekli sayfa görsellerinden)'} çoktan seçmeli (A-E) soruları çıkar.${ansNote}
 KURALLAR:
-1. Her soruyu yalnızca şu 5 dersten birine ata: "AYT Edebiyat", "AYT Tarih-1", "AYT Coğrafya-1", "TYT Dil Bilgisi", "TYT Sosyal". (Eğer sayısal/fen sorusuysa veya harita, grafik, tablo, şekil, görsel gerektirdiği için metinden tek başına çözülemiyorsa o soruyu ATLA ve "skipped_visual_count" sayacını 1 artır.)${paraNote}
+${visualRule}${paraNote}
 2. Her soru için MEB 2027 alt konusunu ("konu"), zorluk ("kolay" | "orta" | "zor") ve kısa açıklama ("aciklama") yaz.
 3. Şıklarda "A)", "B)" gibi harf öneklerini temizle; tam olarak 5 şık ver.
 4. Yalnızca geçerli JSON nesnesi döndür:
@@ -4858,7 +5260,9 @@ KURALLAR:
       "siklar": ["A metni", "B metni", "C metni", "D metni", "E metni"],
       "dogru_cevap": 0,
       "aciklama": "Doğru cevabın kısa açıklaması",
-      "konu_ozeti": "Tek cümlelik özet"
+      "konu_ozeti": "Tek cümlelik özet",
+      "visual_page": null,
+      "visual_bbox": null
     }
   ]
 }
@@ -4901,7 +5305,7 @@ ${extractedText}`;
           return sIdx === ans ? aciklama : 'Bu seçenek sorunun aradığı bilgiyi karşılamıyor.';
         });
 
-        out.push({
+        const item = {
           id: `cikmis_${baseTs}_${idx}`,
           sinav,
           ders,
@@ -4914,7 +5318,13 @@ ${extractedText}`;
           dogru_cevap: ans,
           sik_aciklamalari,
           konu_ozeti: typeof q.konu_ozeti === 'string' ? q.konu_ozeti.trim() : aciklama
-        });
+        };
+        const bbox = normalizeVisualBbox(q.visual_bbox);
+        if (bbox) {
+          item._visualPage = Number(q.visual_page) || null;
+          item._visualBbox = bbox;
+        }
+        out.push(item);
       });
 
       return { questions: out, skippedVisualCount };
@@ -5066,12 +5476,22 @@ ${extractedText}`;
               <span class="rounded bg-amber-100 px-1.5 py-0.5 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">${escapeHtml(q.kaynak_not)}</span>
               <span class="rounded bg-indigo-50 px-1.5 py-0.5 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">${escapeHtml(q.ders)}</span>
               <span class="text-slate-500 dark:text-slate-400">${escapeHtml(q.konu)}</span>
+              ${q.has_gorsel ? '<span class="rounded bg-sky-100 px-1.5 py-0.5 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300">📊 Görselli</span>' : ''}
               <span class="ml-auto rounded bg-emerald-100 px-1.5 py-0.5 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">Cevap: ${LETTERS[q.dogru_cevap] || 'A'}</span>
             </div>
+            ${q._tempImageDataUrl ? `<img src="${q._tempImageDataUrl}" data-zoom-preview="${idx}" alt="Önizleme görseli" class="past-preview-thumb mt-2 max-h-28 rounded-lg border border-slate-200 bg-white object-contain hover:border-indigo-400" />` : ''}
             <p class="mt-1 line-clamp-2 text-xs font-medium text-slate-700 dark:text-slate-200">${escapeHtml(q.soru)}</p>
           </div>
         </label>
       `).join('');
+
+      list.querySelectorAll('.past-preview-thumb').forEach(img => {
+        img.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          openImageZoom(img.src);
+        });
+      });
     }
 
     async function parsePastExamPdf(btn, resumeExisting = false) {
@@ -5096,11 +5516,13 @@ ${extractedText}`;
       }
 
       const statusEl = document.getElementById('pastPdfParseStatus');
+      const diagEl = document.getElementById('pastPdfHeaderDiag');
       const stopBtn = document.getElementById('pastPdfStopBtn');
       const parseBtn = document.getElementById('pastPdfParseBtn');
       const resumeBtn = document.getElementById('pastPdfResumeBtn');
       const model = getGeminiModel();
 
+      if (diagEl) { diagEl.textContent = ''; diagEl.classList.add('hidden'); }
       pastPdfAbortRequested = false;
       if (resumeBtn) resumeBtn.classList.add('hidden');
       setButtonLoading(btn || parseBtn, true, resumeExisting ? 'Devam ediliyor...' : 'Ön tarama yapılıyor...');
@@ -5110,6 +5532,7 @@ ${extractedText}`;
         if (!resumeExisting) {
           const isManual = !!document.getElementById('pastPdfModeManual')?.checked;
           const skipParagraphs = !!document.getElementById('pastPdfSkipParagraphs')?.checked;
+          const includeVisuals = document.getElementById('pastPdfIncludeVisuals') ? !!document.getElementById('pastPdfIncludeVisuals').checked : true;
           const examLabel = (document.getElementById('pastPdfLabelInput')?.value || '').trim() || guessExamLabelFromFileName(selectedPastPdfFile.name);
           const manualAnswerKey = (document.getElementById('pastPdfAnswerKey')?.value || '').trim();
 
@@ -5132,7 +5555,8 @@ ${extractedText}`;
             const page = await pdf.getPage(p);
             const content = await page.getTextContent();
             const lines = reconstructPdfLines(content.items);
-            readPages.push({ pageNum: p, text: lines.join('\n') });
+            const text = lines.join('\n');
+            readPages.push({ pageNum: p, text, hasVisual: hasVisualCueKeywords(text) });
           }
 
           if (pastPdfAbortRequested) {
@@ -5140,43 +5564,60 @@ ${extractedText}`;
             return;
           }
 
+          const isScanned = isScannedPdfPages(readPages);
           let autoKey = { keyPageNums: [], keyText: '' };
           let chunks = [];
 
-          if (isManual) {
+          if (isScanned) {
+            const scannedPages = readPages.map(p => ({ ...p, category: 'ea_scanned', hasVisual: true }));
+            chunks = chunkEaPages(scannedPages, 4, 2);
+            const scanMsg = `Tarama PDF algılandı — görsel/multimodal tarama kullanılıyor (${readPages.length} sayfa, ${chunks.length} paket).`;
+            if (statusEl) statusEl.textContent = scanMsg;
+            showToast(scanMsg, 'info');
+          } else if (isManual) {
             const manualPages = readPages
               .filter(p => p.text.trim().length > 0)
               .map(p => ({ ...p, category: classifyBookletPage(p.text, p.pageNum, totalPages) }));
-            chunks = chunkEaPages(manualPages, 4);
+            chunks = chunkEaPages(manualPages, 4, 2);
           } else {
             autoKey = extractAnswerKeyFromPages(readPages);
             const classifiedEa = readPages
               .map(p => ({ ...p, category: classifyBookletPage(p.text, p.pageNum, totalPages) }))
               .filter(p => p.category.startsWith('ea_'));
             const { filteredPages, skippedParagraphPages } = filterEaPagesWithGrammarGuard(classifiedEa, skipParagraphs);
-            chunks = chunkEaPages(filteredPages, 4);
+            chunks = chunkEaPages(filteredPages, 4, 2);
 
             if (filteredPages.length === 0) {
+              const sampleHeaders = extractSamplePageHeaders(readPages, 5).join(' | ');
+              if (diagEl && sampleHeaders) {
+                diagEl.textContent = `Okunan ilk sayfa başlıkları: ${sampleHeaders}`;
+                diagEl.classList.remove('hidden');
+              }
               throw new Error(skippedParagraphPages > 0
-                ? `${skippedParagraphPages} Türkçe sayfası saf paragraf olarak elendi; dil bilgisi/Sosyal/Edebiyat sayfası bulunamadı. İstersen paragraf atlama kutusunun tikini kaldırıp tekrar dene.`
-                : 'Otomatik taramada metin tabanlı EA sayfası bulunamadı (PDF taranmış görsel olabilir veya manuel sayfa aralığı deneyebilirsin).');
+                ? `${skippedParagraphPages} Türkçe sayfası saf paragraf olarak elendi; dil bilgisi/Sosyal/Edebiyat sayfası bulunamadı. Paragraf atlama kutusunun tikini kaldırıp tekrar dene.`
+                : 'Otomatik taramada metin tabanlı EA sayfası bulunamadı. Aşağıdaki sayfa başlıklarını kontrol edip manuel sayfa aralığı deneyebilirsin.');
             }
             const paraNote = skippedParagraphPages > 0 ? `, ${skippedParagraphPages} saf paragraf sayfası atlandı` : '';
+            const visPageCnt = filteredPages.filter(p => p.hasVisual).length;
+            const visNote = includeVisuals && visPageCnt > 0 ? `, ${visPageCnt} görselli sayfa` : '';
             const keyNote = manualAnswerKey
               ? ', manuel cevap anahtarı kullanılıyor'
               : (autoKey.keyPageNums.length > 0 ? `, ${autoKey.keyPageNums.join(', ')}. sayfa cevap anahtarı bulundu` : '');
-            const summaryMsg = `${totalPages} sayfadan ${filteredPages.length} EA sayfası seçildi${paraNote}${keyNote} — ${chunks.length} paket hâlinde işleniyor`;
+            const summaryMsg = `${totalPages} sayfadan ${filteredPages.length} EA sayfası seçildi${visNote}${paraNote}${keyNote} — ${chunks.length} paket hâlinde işleniyor`;
             if (statusEl) statusEl.textContent = summaryMsg;
             showToast(summaryMsg, 'info');
           }
 
           if (chunks.length === 0) {
-            throw new Error('Seçilen sayfalarda okunabilir metin katmanı bulunamadı.');
+            throw new Error('Seçilen sayfalarda okunabilir sayfa bulunamadı.');
           }
 
           pendingPdfJob = {
             examLabel,
             skipParagraphs,
+            includeVisuals,
+            isScanned,
+            pdfDoc: pdf,
             manualAnswerKey,
             autoKeyText: autoKey.keyText,
             chunks,
@@ -5242,7 +5683,7 @@ ${extractedText}`;
       }
     }
 
-    function saveSelectedPastPdfQuestions() {
+    async function saveSelectedPastPdfQuestions() {
       const checks = [...document.querySelectorAll('.past-preview-check')];
       const chosenRaw = checks
         .filter(c => c.checked)
@@ -5253,7 +5694,17 @@ ${extractedText}`;
         showToast(duplicateCount > 0 ? 'Seçilen sorular zaten havuzda mevcut.' : 'Eklemek için en az bir soru seçmelisin.', 'info');
         return;
       }
-      questions.push(...chosen);
+      const cleanToSave = [];
+      for (const q of chosen) {
+        const copy = { ...q };
+        const tempUrl = copy._tempImageDataUrl;
+        delete copy._tempImageDataUrl;
+        if (tempUrl && copy.has_gorsel) {
+          await saveQuestionImage(copy.id, tempUrl);
+        }
+        cleanToSave.push(copy);
+      }
+      questions.push(...cleanToSave);
       saveJSON(STORAGE_KEYS.questions, questions);
       pastPdfPreviewItems = [];
       document.getElementById('pastPdfPreviewWrap').classList.add('hidden');
@@ -5261,7 +5712,7 @@ ${extractedText}`;
       renderSettings();
       renderHome();
       const dupTxt = duplicateCount > 0 ? ` (${duplicateCount} mükerrer atlandı)` : '';
-      showToast(`${chosen.length} çıkmış soru tarayıcı havuzuna eklendi${dupTxt}!`, 'success');
+      showToast(`${cleanToSave.length} çıkmış soru tarayıcı havuzuna eklendi${dupTxt}!`, 'success');
     }
 
     // --- EVENT LISTENERS ---
@@ -5531,10 +5982,11 @@ ${extractedText}`;
       });
 
       document.getElementById('restoreDefaultsBtn').addEventListener('click', () => {
-        openConfirm('Varsayılan Sorulara Dön', `Eklediğin özel JSON soruları silinir ve ${DEFAULT_QUESTIONS.length} adet yerleşik başlangıç sorusu yüklenir.`, () => {
+        openConfirm('Varsayılan Sorulara Dön', `Eklediğin özel JSON soruları ve kayıtlı soru görselleri silinir; ${DEFAULT_QUESTIONS.length} adet yerleşik başlangıç sorusu yüklenir.`, () => {
           questions = JSON.parse(JSON.stringify(DEFAULT_QUESTIONS));
           saveJSON(STORAGE_KEYS.questions, questions);
           saveJSON(STORAGE_KEYS.seedVersion, CURRENT_SEED_VERSION);
+          clearAllQuestionImages();
           renderSettings();
           renderHome();
           showToast(`Varsayılan ${DEFAULT_QUESTIONS.length} soru geri yüklendi.`, 'success');
@@ -5752,8 +6204,19 @@ ${extractedText}`;
           ders: document.getElementById('aiGenDers').value,
           konu: document.getElementById('aiGenKonu').value,
           zorluk: document.getElementById('aiGenZorluk').value,
+          includeVisuals: !!document.getElementById('aiGenIncludeVisuals')?.checked,
           buttonEl: e.currentTarget
         });
+      });
+
+      // Full-screen question image zoom modal
+      document.getElementById('qImageZoomBtn').addEventListener('click', () => {
+        const src = document.getElementById('qImageEl')?.src;
+        if (src) openImageZoom(src);
+      });
+      document.getElementById('imageZoomCloseBtn').addEventListener('click', closeImageZoom);
+      document.getElementById('imageZoomModal').addEventListener('click', (e) => {
+        if (e.target.id === 'imageZoomModal') closeImageZoom();
       });
 
       // Past Exams (Çıkmış Sorular) & PDF Importer
@@ -5801,6 +6264,11 @@ ${extractedText}`;
 
       // Keyboard shortcuts (Modal, Quiz & Flashcards)
       window.addEventListener('keydown', (e) => {
+        const zoomOpen = !document.getElementById('imageZoomModal').classList.contains('hidden');
+        if (zoomOpen) {
+          if (e.key === 'Escape') closeImageZoom();
+          return;
+        }
         const aiModalOpen = !document.getElementById('aiGenModal').classList.contains('hidden');
         if (aiModalOpen) {
           if (e.key === 'Escape') closeAiGenModal();

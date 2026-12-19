@@ -1,4 +1,4 @@
-const CACHE_NAME = 'yks-ea-2027-v19';
+const CACHE_NAME = 'yks-ea-2027-v20';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const CORE_ASSETS = [
   './voice_tutor.js',
   './karne_coach.js',
   './exam_iq.js',
+  './exam_timer.js',
   './manifest.json',
   './icon.svg',
   './icon-192.png',

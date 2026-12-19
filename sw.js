@@ -1,4 +1,4 @@
-const CACHE_NAME = 'yks-ea-2027-v22';
+const CACHE_NAME = 'yks-ea-2027-v23';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -9,6 +9,7 @@ const CORE_ASSETS = [
   './exam_timer.js',
   './arena.js',
   './error_vault.js',
+  './math_solver.js',
   './manifest.json',
   './icon.svg',
   './icon-192.png',
@@ -49,6 +50,23 @@ self.addEventListener('fetch', (event) => {
           return res;
         })
         .catch(() => caches.match(event.request).then((cached) => cached || caches.match('./index.html')))
+    );
+    return;
+  }
+
+  // Cache-first for KaTeX CDN assets (CSS, JS, fonts) so offline math rendering stays instant
+  if (url.hostname === 'cdn.jsdelivr.net' && url.pathname.startsWith('/npm/katex')) {
+    event.respondWith(
+      caches.match(event.request).then((cached) => {
+        if (cached) return cached;
+        return fetch(event.request).then((res) => {
+          if (res && (res.status === 200 || res.type === 'opaque')) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return res;
+        });
+      })
     );
     return;
   }

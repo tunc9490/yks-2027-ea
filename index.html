@@ -45,11 +45,11 @@
   </script>
   <style>
     html, body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
-html { font-size: 16px; }
+html { font-size: 16px; scroll-padding-top: max(12px, env(safe-area-inset-top)); }
     body {
       font-size: 15.5px;
       line-height: 1.55;
-      padding-top: env(safe-area-inset-top);
+      padding-top: max(12px, env(safe-area-inset-top));
       padding-bottom: env(safe-area-inset-bottom);
       padding-left: env(safe-area-inset-left);
       padding-right: env(safe-area-inset-right);
@@ -299,7 +299,7 @@ html { font-size: 16px; }
     </div>
   </div>
 
-  <div class="mx-auto flex min-h-screen max-w-6xl flex-col px-4 py-4 sm:px-6 lg:px-8">
+  <div id="appShell" class="mx-auto flex min-h-screen max-w-6xl flex-col px-4 pt-3 pb-4 sm:px-6 lg:px-8">
     <!-- Top Header -->
     <header class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white/90 px-4 py-3 shadow-sm backdrop-blur dark:border-slate-800 dark:bg-slate-900/90">
       <button id="brandHomeBtn" type="button" class="flex items-center gap-3 text-left">
@@ -309,7 +309,7 @@ html { font-size: 16px; }
         <div>
           <div class="flex items-center gap-2">
             <span class="text-base font-extrabold tracking-tight text-slate-900 dark:text-white">YKS 2027 EA</span>
-            <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">v33</span>
+            <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">v34</span>
           </div>
           <p class="text-xs text-slate-500 dark:text-slate-400">Reklamsız • Çevrimdışı Hazır • Şık Bazlı Analiz</p>
         </div>
@@ -1487,6 +1487,27 @@ html { font-size: 16px; }
           </div>
 
           <!-- Actions -->
+          <div class="mt-6 rounded-2xl border border-amber-200/80 bg-amber-50/40 p-4 dark:border-amber-900/50 dark:bg-amber-950/20">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">🧹 Bozuk / Eksik Soru Tarayıcı (0 Token)</h3>
+                <p class="mt-0.5 text-xs text-slate-600 dark:text-slate-400">Haritası/görseli eksik, soru kökü eksik veya bozuk I–V satır bölünmeli soruları havuzda anında bulup düzelt ya da toplu temizle.</p>
+              </div>
+              <button id="scanBrokenQuestionsBtn" type="button" class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-amber-700 transition">
+                <span>🧹 Bozuk / Eksik Soruları Tara</span>
+              </button>
+            </div>
+            <div id="brokenQuestionsPanel" class="mt-4 hidden space-y-3 border-t border-amber-200/70 pt-4 dark:border-amber-900/50">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <p id="brokenQuestionsSummary" class="text-xs font-bold text-slate-700 dark:text-slate-200"></p>
+                <button id="deleteAllBrokenBtn" type="button" class="hidden inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-extrabold text-white shadow-sm hover:bg-rose-700 transition">
+                  <span>🗑️ Tüm Bozuk Soruları Toplu Sil (0)</span>
+                </button>
+              </div>
+              <div id="brokenQuestionsList" class="max-h-96 space-y-2.5 overflow-y-auto pr-1"></div>
+            </div>
+          </div>
+
           <div class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <button id="exportJsonBtn" type="button" class="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
               <i data-lucide="download" class="h-4 w-4"></i>
@@ -2550,6 +2571,21 @@ html { font-size: 16px; }
       });
     }
 
+    async function getAllQuestionImageIds() {
+      const db = await openQuestionMediaDB();
+      if (!db) return new Set();
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction(MEDIA_STORE_NAME, 'readonly');
+          const req = tx.objectStore(MEDIA_STORE_NAME).getAllKeys();
+          req.onsuccess = () => resolve(new Set((req.result || []).map(String)));
+          req.onerror = () => resolve(new Set());
+        } catch (err) {
+          resolve(new Set());
+        }
+      });
+    }
+
     // --- STRICT WHITELIST SVG SANITIZER (XSS PROTECTION) ---
     const SAFE_SVG_TAGS = new Set([
       'svg', 'g', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon',
@@ -3588,16 +3624,204 @@ html { font-size: 16px; }
     }
     window.formatQuestionStemForDisplay = formatQuestionStemForDisplay;
 
+    const VISUAL_MENTION_RE = /\b(HARITA\w*|GRAFIK\w*|GRAFIG\w*|SEKIL(?!DE\b|LEN\w*\b)\w*|SEKLI\w*|TABLO\w*|PIRAMIT\w*|PIRAMID\w*)\b|YUKARIDAKI\s+GORSEL|ASAGIDAKI\s+GORSEL/;
+    const QUESTION_STEM_RE = /\b(HANGISI|HANGISINDE|HANGISIDIR|HANGILERI\w*|KACTIR|SOYLENEMEZ|ULASILAMAZ|DEGILDIR|VARDIR|YOKTUR|OLAMAZ|YANLISTIR|DOGRUDUR)\b/;
+
+    function questionMentionsVisual(soru) {
+      if (!soru) return false;
+      return VISUAL_MENTION_RE.test(normalizeTrUpper(soru));
+    }
+    window.questionMentionsVisual = questionMentionsVisual;
+
+    function hasValidVisualSpec(spec) {
+      if (!spec || typeof spec !== 'object' || Array.isArray(spec)) return false;
+      if (Object.keys(spec).length === 0) return false;
+      if (spec.tip) {
+        return ['turkey_map', 'world_map', 'climate_chart', 'population_pyramid'].includes(spec.tip);
+      }
+      return true;
+    }
+
+    function hasQuestionStem(soru) {
+      const raw = String(soru ?? '').trim();
+      if (!raw) return false;
+      if (raw.includes('?')) return true;
+      return QUESTION_STEM_RE.test(normalizeTrUpper(raw));
+    }
+    window.hasQuestionStem = hasQuestionStem;
+
+    function hasBrokenRomanOrLineSplit(q) {
+      const raw = String(q?.soru ?? '');
+      if (!raw) return false;
+      if (/(?:^|\s)(?:I\s+II|II\s+III|III\s+IV|IV\s+V)(?:\s|$)/.test(raw)) return true;
+      if (/-\s*(?:I|II|III|IV|V)\s+/.test(raw)) return true;
+      const norm = normalizeTrUpper(raw);
+      const asksNumberedWord = /NUMARALANMIS\s+(?:SOZCUK\w*|IFADE\w*|YER\w*)/.test(norm);
+      const optsHaveV = Array.isArray(q?.siklar) && q.siklar.some(s => /\bV\b/.test(String(s || '')));
+      const stemHasV = /\bV\b/.test(raw);
+      if (asksNumberedWord && optsHaveV && !stemHasV) return true;
+      return false;
+    }
+
+    function scanBrokenQuestions(pool, imageIdSet = null) {
+      const list = Array.isArray(pool) ? pool : [];
+      const results = [];
+      for (const q of list) {
+        if (!q || typeof q !== 'object') continue;
+        const reasons = [];
+        const hasSpec = hasValidVisualSpec(q.visualSpec) || hasValidVisualSpec(q.gorsel_spec);
+        const hasIdbImg = imageIdSet instanceof Set
+          ? Boolean(q.has_gorsel && imageIdSet.has(String(q.id || '')))
+          : Boolean(q.has_gorsel || q._tempImageDataUrl);
+        if (
+          (questionMentionsVisual(q.soru) && !hasIdbImg && !hasSpec) ||
+          (imageIdSet instanceof Set && q.has_gorsel === true && !hasIdbImg && !hasSpec)
+        ) {
+          reasons.push({ code: 'missing_visual', label: '⚠️ Harita Eksik' });
+        }
+        if (!hasQuestionStem(q.soru)) {
+          reasons.push({ code: 'missing_stem', label: '⚠️ Soru Kökü Eksik' });
+        }
+        if (hasBrokenRomanOrLineSplit(q)) {
+          reasons.push({ code: 'broken_roman', label: '⚠️ Bozuk I–V' });
+        }
+        if (reasons.length > 0) {
+          results.push({
+            id: String(q.id || ''),
+            question: q,
+            reasons,
+            labels: reasons.map(r => r.label)
+          });
+        }
+      }
+      return results;
+    }
+    window.scanBrokenQuestions = scanBrokenQuestions;
+
     function isQuestionMissingVisual(q, hasImage) {
       if (!q || !q.soru) return false;
       if (hasImage === true) return false;
-      if (q.visualSpec && typeof q.visualSpec === 'object') return false;
-      if (q.gorsel_spec && typeof q.gorsel_spec === 'object') return false;
+      if (hasValidVisualSpec(q.visualSpec)) return false;
+      if (hasValidVisualSpec(q.gorsel_spec)) return false;
       if (q.has_gorsel === true && hasImage === false) return true;
-      const norm = normalizeTrUpper(q.soru);
-      return /\b(HARITA\w*|GRAFIK\w*|GRAFIG\w*|SEKIL\w*|SEKLI\w*|TABLO\w*|PIRAMIT\w*|PIRAMID\w*)\b|YUKARIDAKI\s+GORSEL|ASAGIDAKI\s+GORSEL/.test(norm);
+      return questionMentionsVisual(q.soru);
     }
     window.isQuestionMissingVisual = isQuestionMissingVisual;
+
+    let lastScannedBrokenIds = [];
+
+    async function runBrokenQuestionsScanUI({ silent = false } = {}) {
+      const panel = document.getElementById('brokenQuestionsPanel');
+      const summaryEl = document.getElementById('brokenQuestionsSummary');
+      const listEl = document.getElementById('brokenQuestionsList');
+      const bulkBtn = document.getElementById('deleteAllBrokenBtn');
+      if (!panel || !summaryEl || !listEl || !bulkBtn) return;
+
+      const imageIds = await getAllQuestionImageIds();
+      const broken = scanBrokenQuestions(questions, imageIds);
+      lastScannedBrokenIds = broken.map(item => item.id).filter(Boolean);
+
+      panel.classList.remove('hidden');
+
+      if (broken.length === 0) {
+        summaryEl.textContent = `Harika! ${questions.length} soru tarandı, bozuk veya eksik soru bulunmadı.`;
+        bulkBtn.classList.add('hidden');
+        listEl.innerHTML = `<div class="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs font-semibold text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300">✅ Tüm havuz temiz görünüyor.</div>`;
+        if (!silent) showToast('Tarama tamamlandı: Bozuk veya eksik soru bulunmadı ✓', 'success');
+        return;
+      }
+
+      summaryEl.textContent = `${questions.length} soru tarandı • ${broken.length} sorunlu soru tespit edildi:`;
+      bulkBtn.classList.remove('hidden');
+      bulkBtn.innerHTML = `<span>🗑️ Tüm Bozuk Soruları Toplu Sil (${broken.length})</span>`;
+
+      listEl.innerHTML = broken.map(item => {
+        const q = item.question;
+        const badges = item.reasons.map(r => {
+          const cls = r.code === 'missing_visual'
+            ? 'bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300'
+            : (r.code === 'missing_stem'
+              ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+              : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300');
+          return `<span class="rounded-lg px-2 py-0.5 text-[11px] font-bold ${cls}">${escapeHtml(r.label)}</span>`;
+        }).join('');
+        const preview = String(q.soru || '').replace(/\s+/g, ' ').trim();
+        return `
+          <div class="rounded-xl border border-rose-200/80 bg-white p-3.5 shadow-sm dark:border-rose-900/50 dark:bg-slate-900">
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${badges}
+              <span class="rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">${escapeHtml(q.ders || 'EA')}</span>
+              <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400 break-words">${escapeHtml(q.konu || 'Genel')}</span>
+            </div>
+            <p class="mt-2 line-clamp-3 text-xs leading-relaxed text-slate-700 dark:text-slate-200 break-words">${escapeHtml(preview || '(Boş soru metni)')}</p>
+            <div class="mt-3 flex flex-wrap items-center justify-end gap-2">
+              <button type="button" data-broken-edit="${escapeHtml(item.id)}" class="broken-edit-btn inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100 transition dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300">✏️ Düzenle</button>
+              <button type="button" data-broken-delete="${escapeHtml(item.id)}" class="broken-delete-btn inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 transition dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">🗑️ Sil</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('.broken-edit-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const targetId = String(btn.dataset.brokenEdit || '');
+          const targetQ = questions.find(x => String(x.id) === targetId);
+          if (targetQ) openQuizEditModal(targetQ);
+        });
+      });
+
+      listEl.querySelectorAll('.broken-delete-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const targetId = String(btn.dataset.brokenDelete || '');
+          if (!targetId) return;
+          openConfirm(
+            'Bozuk Soruyu Sil',
+            'Bu sorunlu soru havuzdan ve kayıtlı görsellerinden kalıcı olarak silinecek. Emin misin?',
+            async () => {
+              questions = questions.filter(x => String(x.id) !== targetId);
+              saveJSON(STORAGE_KEYS.questions, questions);
+              await deleteQuestionImage(targetId);
+              if (mistakes[targetId]) { delete mistakes[targetId]; saveJSON(STORAGE_KEYS.mistakes, mistakes); }
+              if (starred[targetId]) { delete starred[targetId]; saveJSON(STORAGE_KEYS.starred, starred); }
+              if (userNotes[targetId]) { delete userNotes[targetId]; saveJSON(STORAGE_KEYS.notes, userNotes); }
+              renderHome();
+              renderSettings();
+              await runBrokenQuestionsScanUI({ silent: true });
+              showToast('Soru havuzdan silindi ✓', 'info');
+            }
+          );
+        });
+      });
+
+      if (!silent) showToast(`${broken.length} sorunlu soru bulundu.`, 'info');
+    }
+
+    function confirmDeleteAllBrokenQuestions() {
+      const idsToDelete = lastScannedBrokenIds.slice();
+      if (idsToDelete.length === 0) return;
+      const idSet = new Set(idsToDelete);
+      openConfirm(
+        'Tüm Bozuk Soruları Toplu Sil',
+        `Tarama sonucunda bulunan ${idsToDelete.length} bozuk/eksik soru havuzdan ve kayıtlı görsellerinden kalıcı olarak silinecek. Onaylıyor musun?`,
+        async () => {
+          questions = questions.filter(x => !idSet.has(String(x.id || '')));
+          saveJSON(STORAGE_KEYS.questions, questions);
+          for (const id of idsToDelete) {
+            await deleteQuestionImage(id);
+            if (mistakes[id]) delete mistakes[id];
+            if (starred[id]) delete starred[id];
+            if (userNotes[id]) delete userNotes[id];
+          }
+          saveJSON(STORAGE_KEYS.mistakes, mistakes);
+          saveJSON(STORAGE_KEYS.starred, starred);
+          saveJSON(STORAGE_KEYS.notes, userNotes);
+          renderHome();
+          renderSettings();
+          await runBrokenQuestionsScanUI({ silent: true });
+          showToast(`${idsToDelete.length} bozuk soru topluca silindi ✓`, 'success');
+        }
+      );
+    }
 
     let editModalState = {
       qid: '',
@@ -3647,8 +3871,9 @@ html { font-size: 16px; }
       }
     }
 
-    function openQuizEditModal() {
-      const q = quiz.items[quiz.index];
+    function openQuizEditModal(targetQuestion = null) {
+      const isDirectQuestion = targetQuestion && typeof targetQuestion === 'object' && !('preventDefault' in targetQuestion);
+      const q = isDirectQuestion ? targetQuestion : (quiz && Array.isArray(quiz.items) ? quiz.items[quiz.index] : null);
       if (!q) return;
       editModalState = { qid: String(q.id || ''), pendingImageDataUrl: null, removeImage: false };
 
@@ -3686,8 +3911,10 @@ html { font-size: 16px; }
     }
 
     async function saveQuizEditModal() {
-      const q = quiz.items[quiz.index];
-      if (!q || String(q.id || '') !== editModalState.qid) {
+      const masterIdx = questions.findIndex(x => String(x.id) === editModalState.qid);
+      const quizIdx = (quiz && Array.isArray(quiz.items)) ? quiz.items.findIndex(x => String(x.id) === editModalState.qid) : -1;
+      const q = (masterIdx >= 0 ? questions[masterIdx] : null) || (quizIdx >= 0 ? quiz.items[quizIdx] : null);
+      if (!q || !editModalState.qid) {
         closeQuizEditModal();
         return;
       }
@@ -3727,17 +3954,21 @@ html { font-size: 16px; }
         updatedAt: Date.now()
       };
 
-      const masterIdx = questions.findIndex(x => String(x.id) === String(q.id));
       if (masterIdx >= 0) {
         questions[masterIdx] = Object.assign({}, questions[masterIdx], updatedFields);
       }
-      quiz.items[quiz.index] = Object.assign({}, q, updatedFields);
+      if (quizIdx >= 0) {
+        quiz.items[quizIdx] = Object.assign({}, quiz.items[quizIdx], updatedFields);
+      }
 
       saveJSON(STORAGE_KEYS.questions, questions);
       closeQuizEditModal();
-      renderQuizQuestion();
+      if (currentView === 'quiz' && quiz.active) renderQuizQuestion();
       renderHome();
       renderSettings();
+      if (!document.getElementById('brokenQuestionsPanel')?.classList.contains('hidden')) {
+        await runBrokenQuestionsScanUI({ silent: true });
+      }
       showToast('Soru güncellendi ve kaydedildi ✓', 'success');
     }
 
@@ -5643,8 +5874,11 @@ html { font-size: 16px; }
           konu_ozeti: typeof q.konu_ozeti === 'string' ? q.konu_ozeti.trim() : ''
         };
 
-        if (q.gorsel_spec && typeof q.gorsel_spec === 'object') {
-          const specDataUrl = renderOsymVisualSpec(q.gorsel_spec);
+        const rawSpec = (q.gorsel_spec && typeof q.gorsel_spec === 'object')
+          ? q.gorsel_spec
+          : ((q.visualSpec && typeof q.visualSpec === 'object') ? q.visualSpec : null);
+        if (rawSpec) {
+          const specDataUrl = renderOsymVisualSpec(rawSpec);
           if (specDataUrl) {
             item.has_gorsel = true;
             item._tempImageDataUrl = specDataUrl;
@@ -5656,6 +5890,9 @@ html { font-size: 16px; }
             item._tempImageDataUrl = svgToSafeDataUrl(safeSvg);
           }
         }
+        // v34 AI Map & Quality Shield: reject map/chart/table/pyramid/shape questions without a valid visual, and questions without a question stem
+        if (questionMentionsVisual(item.soru) && !item.has_gorsel) return;
+        if (!hasQuestionStem(item.soru)) return;
         validated.push(item);
       });
 
@@ -5664,6 +5901,7 @@ html { font-size: 16px; }
       }
       return validated;
     }
+    window.validateAiQuestionsPayload = validateAiQuestionsPayload;
 
     async function callGeminiGenerateContent(apiKey, model, payload, { timeoutMs = 45000 } = {}) {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
@@ -5771,8 +6009,9 @@ GÖRSELLİ / HARİTALI / GRAFİKLİ SORU KURALI (gorsel_spec — SERBEST SVG Ç�
   2. Dünya Haritası: \`{ "tip": "world_map", "noktalar": [{ "etiket": "I", "lat": 23.0, "lon": 12.0 }, { "etiket": "II", "lat": 0.0, "lon": -62.0 }, { "etiket": "III", "lat": 48.0, "lon": 2.0 }, { "etiket": "IV", "lat": 22.0, "lon": 78.0 }, { "etiket": "V", "lat": -25.0, "lon": 135.0 }] }\` — Tam 5 nokta, gerçek Dünya enlem/boylamları.
   3. İklim Grafiği: \`{ "tip": "climate_chart", "yagis": [12 aylık mm sayısı], "sicaklik": [12 aylık °C sayısı] }\` — Sorudaki iklime bilimsel olarak %100 uygun 12 değer.
   4. Nüfus Piramidi: \`{ "tip": "population_pyramid", "yaslar": ["0-14","15-24","25-44","45-64","65+"], "erkek": [5 değer], "kadin": [5 değer] }\`.
-- Görselsiz sorularda \`"gorsel_spec": null\` döndür.`
-        : '\n- Tüm sorularda `"gorsel_spec": null` döndür.';
+- Görselsiz sorularda \`"gorsel_spec": null\` döndür.
+- KESİN HARİTA / GÖRSEL KURALI: Harita, grafik, tablo, şekil veya nüfus piramidi sorusu yazacaksan mutlaka geçerli \`gorsel_spec\` JSON'ı ekle; \`gorsel_spec\` veremeyeceksen harita/grafik/şekil ifadesi geçmeyen saf metin sorusu yaz.`
+        : '\n- Tüm sorularda `"gorsel_spec": null` döndür ve metninde harita, grafik, tablo, şekil veya piramit ifadesi geçmeyen saf metin soruları yaz.';
 
       return `Sen deneyimli bir ÖSYM & MEB 2027 YKS Eşit Ağırlık soru yazarısın.
 MÜFREDAT SINIRI (ÇOK ÖNEMLİ):
@@ -5804,6 +6043,7 @@ Aşağıdaki kriterlere göre TAM OLARAK 5 adet özgün, bilgi ve yorum gücü y
 }
 Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 arası tam sayı, "sik_aciklamalari" dizisinde her şık için ayrı açıklama olsun.`;
     }
+    window.buildAiQuestionPrompt = buildAiQuestionPrompt;
 
     function resolveAiTarget(ders, konu) {
       const weakTopics = typeof getWeakTopics === 'function' ? getWeakTopics() : [];
@@ -7176,6 +7416,8 @@ KURALLAR:
 ${visualRule}${paraNote}
 2. Her soru için MEB 2027 alt konusunu ("konu"), zorluk ("kolay" | "orta" | "zor") ve kısa açıklama ("aciklama") yaz.
    - ÖNCÜLLÜ SORU KURALI: I., II., III., IV., V. veya 1., 2., 3., 4. gibi öncüllü sorularda TÜM öncülleri eksiksiz al ve her öncülü \n ile ayrı satıra yaz.
+   - ALTI ÇİZİLİ / NUMARALI SÖZCÜK KURALI: Altı çizili/numaralı sözcük sorularında numarayı sözcüğün hemen önüne parantezle yaz: "(I) sözcük", "(II) sözcük"... Satır sonu tireyle bölünmüş kelimeleri birleştir ("değerlen- dirmiştir" → "değerlendirmiştir").
+   - SORU KÖKÜ KURALI: Sorunun en sonundaki koyu yazılı soru kökü cümlesini ("Yukarıdaki numaralanmış... hangisidir?" vb.) ASLA atlama.
 3. Şıklarda "A)", "B)" gibi harf öneklerini temizle; tam olarak 5 şık ver.
 4. Yalnızca geçerli JSON nesnesi döndür:
 {
@@ -7200,6 +7442,7 @@ ${visualRule}${paraNote}
 PDF METNİ:
 ${extractedText}`;
     }
+    window.buildPastExamPdfPrompt = buildPastExamPdfPrompt;
 
     function validatePastExamPdfPayload(rawText, examLabel) {
       const cleaned = String(rawText || '')
@@ -7217,9 +7460,12 @@ ${extractedText}`;
 
       list.forEach((q, idx) => {
         if (!q || typeof q.soru !== 'string' || !q.soru.trim()) return;
-        if (!Array.isArray(q.siklar) || q.siklar.length !== 5 || q.siklar.some(s => typeof s !== 'string' || !s.trim())) return;
-        const ans = Number(q.dogru_cevap);
-        if (!Number.isInteger(ans) || ans < 0 || ans > 4) return;
+        const nonEmptyOpts = Array.isArray(q.siklar)
+          ? q.siklar.map(s => (typeof s === 'string' ? s.trim() : '')).filter(Boolean)
+          : [];
+        if (nonEmptyOpts.length < 1) return;
+        const rawAns = Number(q.dogru_cevap);
+        const ans = (Number.isInteger(rawAns) && rawAns >= 0 && rawAns < nonEmptyOpts.length) ? rawAns : 0;
 
         let ders = typeof q.ders === 'string' && validSections.has(q.ders) ? q.ders : '';
         if (!ders) {
@@ -7229,11 +7475,17 @@ ${extractedText}`;
         const zorluk = ['kolay', 'orta', 'zor'].includes(q.zorluk) ? q.zorluk : 'orta';
         const aciklama = typeof q.aciklama === 'string' && q.aciklama.trim() ? q.aciklama.trim() : 'Doğru cevap.';
         const rawExpl = Array.isArray(q.sik_aciklamalari) ? q.sik_aciklamalari : [];
-        const sik_aciklamalari = q.siklar.map((_, sIdx) => {
+        const sik_aciklamalari = nonEmptyOpts.map((_, sIdx) => {
           const item = rawExpl[sIdx];
           if (typeof item === 'string' && item.trim()) return item.trim();
           return sIdx === ans ? aciklama : 'Bu seçenek sorunun aradığı bilgiyi karşılamıyor.';
         });
+
+        const soruClean = q.soru.trim();
+        const qualityIssues = [];
+        if (!hasQuestionStem(soruClean)) qualityIssues.push('Soru kökü eksik');
+        if (nonEmptyOpts.length < 4) qualityIssues.push('Şıklar eksik');
+        if (hasBrokenRomanOrLineSplit({ soru: soruClean, siklar: nonEmptyOpts })) qualityIssues.push('Bozuk I–V');
 
         const item = {
           id: `cikmis_${baseTs}_${idx}`,
@@ -7243,11 +7495,12 @@ ${extractedText}`;
           zorluk,
           kaynak: 'cikmis',
           kaynak_not: cleanLabel,
-          soru: q.soru.trim(),
-          siklar: q.siklar.map(s => s.trim()),
+          soru: soruClean,
+          siklar: nonEmptyOpts,
           dogru_cevap: ans,
           sik_aciklamalari,
-          konu_ozeti: typeof q.konu_ozeti === 'string' ? q.konu_ozeti.trim() : aciklama
+          konu_ozeti: typeof q.konu_ozeti === 'string' ? q.konu_ozeti.trim() : aciklama,
+          _qualityIssues: qualityIssues
         };
         const vType = normalizeVisualType(q.visual_type);
         const bbox = vType ? normalizeVisualBbox(q.visual_bbox) : null;
@@ -7261,6 +7514,7 @@ ${extractedText}`;
 
       return { questions: out, skippedVisualCount };
     }
+    window.validatePastExamPdfPayload = validatePastExamPdfPayload;
 
     function getFilteredPastQuestions() {
       const examVal = document.getElementById('pastExamFilter')?.value || 'all';
@@ -7393,22 +7647,34 @@ ${extractedText}`;
       }
 
       wrap.classList.remove('hidden');
-      if (selAll) selAll.checked = true;
+      const incompleteCount = pastPdfPreviewItems.filter(q => Array.isArray(q._qualityIssues) && q._qualityIssues.length > 0).length;
+      if (selAll) selAll.checked = incompleteCount === 0;
       const notes = [];
       if (skippedVisualCount > 0) notes.push(`${skippedVisualCount} görselli/kapsam dışı soru atlandı`);
       if (duplicateCount > 0) notes.push(`${duplicateCount} mükerrer soru elendi`);
+      if (incompleteCount > 0) notes.push(`⚠️ ${incompleteCount} soruda eksiklik tespit edildi ve işaretlendi`);
       const noteTxt = notes.length > 0 ? ` (${notes.join(', ')})` : '';
       info.textContent = `${pastPdfPreviewItems.length} yeni soru ayrıştırıldı${noteTxt}. Kaydetmek istediklerini seç:`;
 
-      list.innerHTML = pastPdfPreviewItems.map((q, idx) => `
-        <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 hover:border-amber-300 dark:border-slate-800 dark:bg-slate-800/40">
-          <input type="checkbox" data-preview-idx="${idx}" checked class="past-preview-check mt-0.5 h-4 w-4 rounded border-slate-300 text-amber-600" />
+      list.innerHTML = pastPdfPreviewItems.map((q, idx) => {
+        const issues = Array.isArray(q._qualityIssues) ? q._qualityIssues : [];
+        const hasIssue = issues.length > 0;
+        const cardCls = hasIssue
+          ? 'border-rose-300 bg-rose-50/60 hover:border-rose-400 dark:border-rose-800 dark:bg-rose-950/25'
+          : 'border-slate-200 bg-slate-50/70 hover:border-amber-300 dark:border-slate-800 dark:bg-slate-800/40';
+        const issueBadge = hasIssue
+          ? `<span title="${escapeHtml(issues.join(', '))}" class="rounded bg-rose-100 px-1.5 py-0.5 font-extrabold text-rose-700 dark:bg-rose-950/70 dark:text-rose-300">⚠️ Eksik: ${escapeHtml(issues.join(' • '))}</span>`
+          : '';
+        return `
+        <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 ${cardCls}">
+          <input type="checkbox" data-preview-idx="${idx}" ${hasIssue ? '' : 'checked'} class="past-preview-check mt-0.5 h-4 w-4 rounded border-slate-300 text-amber-600" />
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
               <span class="rounded bg-amber-100 px-1.5 py-0.5 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">${escapeHtml(q.kaynak_not)}</span>
               <span class="rounded bg-indigo-50 px-1.5 py-0.5 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">${escapeHtml(q.ders)}</span>
               <span class="text-slate-500 dark:text-slate-400">${escapeHtml(q.konu)}</span>
               ${q.has_gorsel ? '<span class="rounded bg-sky-100 px-1.5 py-0.5 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300">📊 Görselli</span>' : ''}
+              ${issueBadge}
               <span class="ml-auto rounded bg-emerald-100 px-1.5 py-0.5 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">Cevap: ${LETTERS[q.dogru_cevap] || 'A'}</span>
             </div>
             ${q._tempImageDataUrl ? `
@@ -7420,7 +7686,8 @@ ${extractedText}`;
             <p class="mt-1 line-clamp-2 text-xs font-medium text-slate-700 dark:text-slate-200">${escapeHtml(q.soru)}</p>
           </div>
         </label>
-      `).join('');
+      `;
+      }).join('');
 
       list.querySelectorAll('.past-preview-thumb').forEach(img => {
         img.addEventListener('click', (e) => {
@@ -7659,22 +7926,13 @@ ${extractedText}`;
       }
     }
 
-    async function saveSelectedPastPdfQuestions() {
-      const checks = [...document.querySelectorAll('.past-preview-check')];
-      const chosenRaw = checks
-        .filter(c => c.checked)
-        .map(c => pastPdfPreviewItems[Number(c.dataset.previewIdx)])
-        .filter(Boolean);
-      const { unique: chosen, duplicateCount } = deduplicatePastQuestions(questions, chosenRaw);
-      if (chosen.length === 0) {
-        showToast(duplicateCount > 0 ? 'Seçilen sorular zaten havuzda mevcut.' : 'Eklemek için en az bir soru seçmelisin.', 'info');
-        return;
-      }
+    async function persistSelectedPastPdfQuestions(chosen, duplicateCount) {
       const cleanToSave = [];
       for (const q of chosen) {
         const copy = { ...q };
         const tempUrl = copy._tempImageDataUrl;
         delete copy._tempImageDataUrl;
+        delete copy._qualityIssues;
         if (tempUrl && copy.has_gorsel) {
           await saveQuestionImage(copy.id, tempUrl);
         }
@@ -7688,6 +7946,29 @@ ${extractedText}`;
       renderHome();
       const dupTxt = duplicateCount > 0 ? ` (${duplicateCount} mükerrer atlandı)` : '';
       showToast(`${cleanToSave.length} çıkmış soru tarayıcı havuzuna eklendi${dupTxt}!`, 'success');
+    }
+
+    async function saveSelectedPastPdfQuestions() {
+      const checks = [...document.querySelectorAll('.past-preview-check')];
+      const chosenRaw = checks
+        .filter(c => c.checked)
+        .map(c => pastPdfPreviewItems[Number(c.dataset.previewIdx)])
+        .filter(Boolean);
+      const { unique: chosen, duplicateCount } = deduplicatePastQuestions(questions, chosenRaw);
+      if (chosen.length === 0) {
+        showToast(duplicateCount > 0 ? 'Seçilen sorular zaten havuzda mevcut.' : 'Eklemek için en az bir soru seçmelisin.', 'info');
+        return;
+      }
+      const incompleteSelected = chosen.filter(q => Array.isArray(q._qualityIssues) && q._qualityIssues.length > 0);
+      if (incompleteSelected.length > 0) {
+        openConfirm(
+          'Eksik Sorular Var',
+          `Seçili ${chosen.length} sorudan ${incompleteSelected.length} tanesinde eksiklik (soru kökü, şık sayısı veya I–V bölünmesi) tespit edildi. Yine de havuza kaydetmek istiyor musun?`,
+          () => persistSelectedPastPdfQuestions(chosen, duplicateCount)
+        );
+        return;
+      }
+      await persistSelectedPastPdfQuestions(chosen, duplicateCount);
     }
 
     // --- EVENT LISTENERS ---
@@ -8220,7 +8501,9 @@ ${extractedText}`;
       });
 
       // Quiz edit / attach image / delete controls (v33)
-      document.getElementById('qEditBtn').addEventListener('click', openQuizEditModal);
+      document.getElementById('qEditBtn').addEventListener('click', () => openQuizEditModal());
+      document.getElementById('scanBrokenQuestionsBtn')?.addEventListener('click', () => runBrokenQuestionsScanUI({ silent: false }));
+      document.getElementById('deleteAllBrokenBtn')?.addEventListener('click', confirmDeleteAllBrokenQuestions);
       document.getElementById('qAddImageBtn').addEventListener('click', attachImageToCurrentQuizQuestion);
       document.getElementById('qDeleteBtn').addEventListener('click', deleteCurrentQuizQuestion);
       document.getElementById('qMissingAddImgBtn').addEventListener('click', attachImageToCurrentQuizQuestion);

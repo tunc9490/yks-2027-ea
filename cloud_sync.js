@@ -12,8 +12,9 @@
   const CORE_FILENAME = 'yks_ea_sync_core.json';
   const MEDIA_CHUNK_PREFIX = 'yks_ea_media_chunk_';
   const MEDIA_CHUNK_RE = /^yks_ea_media_chunk_(\d+)\.json$/;
-  const MAX_MEDIA_CHUNK_BYTES = 1800000;
+  const MAX_MEDIA_CHUNK_BYTES = 680000;
   const MAX_TOTAL_GIST_BYTES = 9200000;
+  const FETCH_RETRY_DELAY_MS = 1500;
   const GISTS_API_BASE = 'https://api.github.com/gists';
 
   const EXACT_BLACKLIST = new Set([
@@ -1022,17 +1023,69 @@
     });
   }
 
-  async function readGistFileContent(fileObj, pat) {
+  function delayMs(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  function formatKbLabel(bytes) {
+    if (!bytes || !Number.isFinite(bytes) || bytes <= 0) return '';
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
+
+  function isNetworkFetchError(err) {
+    if (!err) return true;
+    const msg = String(err.message || err || '');
+    return err.name === 'TypeError' || /failed to fetch|networkerror|load failed|fetch/i.test(msg);
+  }
+
+  async function fetchWithRetry(url, init, meta) {
+    const fetchFn = getFetchFn();
+    if (!fetchFn) throw new Error('Tarayıcı fetch desteği bulunamadı.');
+    const info = meta || {};
+    const stepPrefix = info.stepPrefix || 'İstek';
+    const stepLabel = info.stepLabel || 'Bulut isteği';
+    const payloadBytes = Number(info.payloadBytes || 0);
+    const retryDelay = Number.isFinite(info.retryDelayMs) ? info.retryDelayMs : FETCH_RETRY_DELAY_MS;
+
+    const callFetch = () => (init === undefined ? fetchFn(url) : fetchFn(url, init));
+
+    let lastErr = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await callFetch();
+        if (res && res.status >= 500 && attempt === 0) {
+          await delayMs(retryDelay);
+          continue;
+        }
+        return res;
+      } catch (err) {
+        lastErr = err;
+        if (attempt === 0) {
+          await delayMs(retryDelay);
+          continue;
+        }
+      }
+    }
+
+    const kb = formatKbLabel(payloadBytes);
+    const paren = kb ? ` (${stepLabel}, ${kb})` : ` (${stepLabel})`;
+    if (isNetworkFetchError(lastErr)) {
+      throw new Error(`${stepPrefix}${paren} başarısız: Tarayıcı/Avast kalkanı veya ağ bağlantısı isteği kesti.`);
+    }
+    throw (lastErr instanceof Error ? lastErr : new Error(`${stepPrefix}${paren} başarısız: ${String(lastErr)}`));
+  }
+
+  async function readGistFileContent(fileObj, pat, stepMeta) {
     if (!fileObj) return '';
     if (!fileObj.truncated && typeof fileObj.content === 'string') {
       return fileObj.content;
     }
     if (!fileObj.raw_url) return typeof fileObj.content === 'string' ? fileObj.content : '';
-    const fetchFn = getFetchFn();
-    if (!fetchFn) return '';
-    const headers = {};
-    if (pat) headers.Authorization = `Bearer ${pat}`;
-    const res = await fetchFn(fileObj.raw_url, { headers });
+    const res = await fetchWithRetry(fileObj.raw_url, undefined, stepMeta || {
+      stepPrefix: 'Adım 1/3',
+      stepLabel: 'Bulut verisi indirme',
+      payloadBytes: Number(fileObj.size || 0)
+    });
     if (!res.ok) throw new Error(`Gist dosya okuma hatası (HTTP ${res.status})`);
     return res.text();
   }
@@ -1175,10 +1228,12 @@
   }
 
   async function findExistingSyncGist(pat) {
-    const fetchFn = getFetchFn();
-    const res = await fetchFn(`${GISTS_API_BASE}?per_page=100`, {
+    const res = await fetchWithRetry(`${GISTS_API_BASE}?per_page=100`, {
       method: 'GET',
       headers: buildAuthHeaders(pat, false)
+    }, {
+      stepPrefix: 'Adım 1/3',
+      stepLabel: 'Gist listesi arama'
     });
     if (!res.ok) {
       throw new Error(`GitHub Gist listesi alınamadı (HTTP ${res.status}). Token 'gist' yetkisini kontrol et.`);
@@ -1200,10 +1255,12 @@
   }
 
   async function fetchGistById(gistId, pat) {
-    const fetchFn = getFetchFn();
-    const res = await fetchFn(`${GISTS_API_BASE}/${encodeURIComponent(gistId)}`, {
+    const res = await fetchWithRetry(`${GISTS_API_BASE}/${encodeURIComponent(gistId)}`, {
       method: 'GET',
       headers: buildAuthHeaders(pat, false)
+    }, {
+      stepPrefix: 'Adım 1/3',
+      stepLabel: 'Bulut verisi okuma'
     });
     if (res.status === 404) return null;
     if (!res.ok) {
@@ -1212,33 +1269,63 @@
     return res.json();
   }
 
+  async function patchGistFiles(gistId, pat, files, stepMeta) {
+    const bodyStr = JSON.stringify({
+      description: GIST_DESCRIPTION,
+      files
+    });
+    const bodyBytes = byteLength(bodyStr);
+    const meta = Object.assign({
+      stepPrefix: 'Adım 2/3',
+      stepLabel: 'Bulut güncelleme',
+      payloadBytes: bodyBytes
+    }, stepMeta || {}, { payloadBytes: bodyBytes });
+
+    const res = await fetchWithRetry(`${GISTS_API_BASE}/${encodeURIComponent(gistId)}`, {
+      method: 'PATCH',
+      headers: buildAuthHeaders(pat, true),
+      body: bodyStr
+    }, meta);
+    if (!res.ok) {
+      throw new Error(`Gizli Gist güncellenemedi (HTTP ${res.status}).`);
+    }
+    return res.json();
+  }
+
+  async function uploadMediaChunksSequentially(gistId, pat, mediaFiles, baseStepIndex, totalSteps) {
+    const names = isPlainObject(mediaFiles) ? Object.keys(mediaFiles) : [];
+    for (let i = 0; i < names.length; i++) {
+      const fname = names[i];
+      lastTransientNotice = `Fotoğraf paketi ${i + 1}/${names.length} gönderiliyor...`;
+      lastTransientTone = 'info';
+      render();
+      await patchGistFiles(gistId, pat, { [fname]: mediaFiles[fname] }, {
+        stepPrefix: `Adım ${baseStepIndex + i}/${totalSteps}`,
+        stepLabel: `Fotoğraf paketi ${i + 1}/${names.length}`
+      });
+    }
+  }
+
   async function createSecretGist(pat, corePayload, includeMedia) {
-    const fetchFn = getFetchFn();
     const coreContent = JSON.stringify(corePayload);
     const coreBytes = byteLength(coreContent);
-    const files = {
-      [CORE_FILENAME]: { content: coreContent }
-    };
+    const bodyStr = JSON.stringify({
+      description: GIST_DESCRIPTION,
+      public: false,
+      files: {
+        [CORE_FILENAME]: { content: coreContent }
+      }
+    });
+    const bodyBytes = byteLength(bodyStr);
 
-    let mediaUploaded = 0;
-    let skippedForLimit = 0;
-    if (includeMedia) {
-      const localMedia = await readAllLocalMediaEntries();
-      const budget = Math.max(0, MAX_TOTAL_GIST_BYTES - coreBytes);
-      const packed = packMediaEntriesIntoChunks(localMedia, 1, budget);
-      Object.assign(files, packed.files);
-      mediaUploaded = packed.uploadedCount;
-      skippedForLimit = packed.skippedForLimit;
-    }
-
-    const res = await fetchFn(GISTS_API_BASE, {
+    const res = await fetchWithRetry(GISTS_API_BASE, {
       method: 'POST',
       headers: buildAuthHeaders(pat, true),
-      body: JSON.stringify({
-        description: GIST_DESCRIPTION,
-        public: false,
-        files
-      })
+      body: bodyStr
+    }, {
+      stepPrefix: 'Adım 2/3',
+      stepLabel: 'Bulut oluşturma',
+      payloadBytes: bodyBytes
     });
     if (!res.ok) {
       throw new Error(`Gizli Gist oluşturulamadı (HTTP ${res.status}).`);
@@ -1248,35 +1335,26 @@
       throw new Error('GitHub yanıtında Gist kimliği bulunamadı.');
     }
     writeRaw(GIST_ID_KEY, created.id);
+
+    let mediaUploaded = 0;
+    let skippedForLimit = 0;
+    if (includeMedia) {
+      const localMedia = await readAllLocalMediaEntries();
+      const budget = Math.max(0, MAX_TOTAL_GIST_BYTES - coreBytes);
+      const packed = packMediaEntriesIntoChunks(localMedia, 1, budget);
+      mediaUploaded = packed.uploadedCount;
+      skippedForLimit = packed.skippedForLimit;
+      const chunkCount = Object.keys(packed.files).length;
+      if (chunkCount > 0) {
+        await uploadMediaChunksSequentially(created.id, pat, packed.files, 3, 2 + chunkCount);
+      }
+    }
+
     return {
       gist: created,
       mediaUploaded,
       skippedForLimit
     };
-  }
-
-  async function patchSecretGist(gistId, pat, corePayload, extraMediaFiles) {
-    const fetchFn = getFetchFn();
-    const files = {
-      [CORE_FILENAME]: { content: JSON.stringify(corePayload) }
-    };
-    if (isPlainObject(extraMediaFiles)) {
-      Object.keys(extraMediaFiles).forEach((fname) => {
-        files[fname] = extraMediaFiles[fname];
-      });
-    }
-    const res = await fetchFn(`${GISTS_API_BASE}/${encodeURIComponent(gistId)}`, {
-      method: 'PATCH',
-      headers: buildAuthHeaders(pat, true),
-      body: JSON.stringify({
-        description: GIST_DESCRIPTION,
-        files
-      })
-    });
-    if (!res.ok) {
-      throw new Error(`Gizli Gist güncellenemedi (HTTP ${res.status}).`);
-    }
-    return res.json();
   }
 
   function refreshAllModuleUis(detail) {
@@ -1464,7 +1542,19 @@
         skippedForLimit = mediaResult.skippedForLimit;
       }
 
-      await patchSecretGist(gistId, pat, coreToPush, mediaFilesToPush);
+      const totalMediaChunks = Object.keys(mediaFilesToPush).length;
+      const totalSteps = 2 + totalMediaChunks;
+
+      await patchGistFiles(gistId, pat, {
+        [CORE_FILENAME]: { content: JSON.stringify(coreToPush) }
+      }, {
+        stepPrefix: `Adım 2/${totalSteps}`,
+        stepLabel: 'Bulut güncelleme'
+      });
+
+      if (totalMediaChunks > 0) {
+        await uploadMediaChunksSequentially(gistId, pat, mediaFilesToPush, 3, totalSteps);
+      }
 
       const now = Date.now();
       const meta = {

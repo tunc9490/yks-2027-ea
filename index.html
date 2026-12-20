@@ -55,6 +55,7 @@ html { font-size: 16px; }
       padding-right: env(safe-area-inset-right);
     }
     .btn-touch { min-height: 46px; }
+    #qText { white-space: pre-line; }
     .v-slot:empty { display: none !important; }
     body.sade-mod-active #view-home > :not([data-sade-keep="true"]) { display: none !important; }
     body.sade-mod-active [data-sade-hide="true"] { display: none !important; }
@@ -220,6 +221,76 @@ html { font-size: 16px; }
     </div>
   </div>
 
+  <!-- Quiz Question Edit Modal (v33) -->
+  <div id="quizEditModal" class="fixed inset-0 z-[65] hidden items-center justify-center bg-slate-950/65 p-3 sm:p-4 backdrop-blur-sm">
+    <div class="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-lg font-extrabold text-slate-900 dark:text-white">✏️ Soruyu Düzenle</h3>
+          <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Metni, şıkları, doğru cevabı, konuyu veya harita/görseli anında güncelle.</p>
+        </div>
+        <button id="editQCloseTopBtn" type="button" aria-label="Kapat" class="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 text-sm font-bold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">✕</button>
+      </div>
+
+      <div class="mt-4 space-y-3.5">
+        <label class="block">
+          <span class="block text-xs font-bold text-slate-700 dark:text-slate-300">Konu</span>
+          <input id="editQKonu" type="text" class="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+        </label>
+
+        <label class="block">
+          <span class="block text-xs font-bold text-slate-700 dark:text-slate-300">Soru Metni</span>
+          <textarea id="editQSoru" rows="5" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm leading-relaxed text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"></textarea>
+        </label>
+
+        <div class="space-y-2">
+          <span class="block text-xs font-bold text-slate-700 dark:text-slate-300">Şıklar (A–E)</span>
+          <div class="grid grid-cols-1 gap-2">
+            <label class="flex items-center gap-2"><span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-extrabold text-slate-700 dark:bg-slate-800 dark:text-slate-200">A</span><input id="editQOpt0" type="text" class="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" /></label>
+            <label class="flex items-center gap-2"><span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-extrabold text-slate-700 dark:bg-slate-800 dark:text-slate-200">B</span><input id="editQOpt1" type="text" class="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" /></label>
+            <label class="flex items-center gap-2"><span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-extrabold text-slate-700 dark:bg-slate-800 dark:text-slate-200">C</span><input id="editQOpt2" type="text" class="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" /></label>
+            <label class="flex items-center gap-2"><span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-extrabold text-slate-700 dark:bg-slate-800 dark:text-slate-200">D</span><input id="editQOpt3" type="text" class="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" /></label>
+            <label class="flex items-center gap-2"><span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-extrabold text-slate-700 dark:bg-slate-800 dark:text-slate-200">E</span><input id="editQOpt4" type="text" class="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" /></label>
+          </div>
+        </div>
+
+        <label class="block">
+          <span class="block text-xs font-bold text-slate-700 dark:text-slate-300">Doğru Cevap</span>
+          <select id="editQCorrect" class="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+            <option value="0">A</option>
+            <option value="1">B</option>
+            <option value="2">C</option>
+            <option value="3">D</option>
+            <option value="4">E</option>
+          </select>
+        </label>
+
+        <label class="block">
+          <span class="block text-xs font-bold text-slate-700 dark:text-slate-300">Açıklama (Doğru Cevap)</span>
+          <textarea id="editQExpl" rows="3" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm leading-relaxed text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"></textarea>
+        </label>
+
+        <div class="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 dark:border-slate-700 dark:bg-slate-800/50 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-700 dark:text-slate-200">Harita / Görsel</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="editQAddImgBtn" type="button" class="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-indigo-700 transition">📷 Harita/Görsel Ekle</button>
+              <button id="editQRemoveImgBtn" type="button" class="hidden inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 transition dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300">🗑️ Görseli Kaldır</button>
+            </div>
+          </div>
+          <div id="editQImgPreviewWrap" class="hidden">
+            <img id="editQImgPreview" src="" alt="Düzenlenen soru görseli" class="max-h-52 w-full rounded-xl border border-slate-200 bg-white object-contain p-1 dark:border-slate-700" />
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-5 flex flex-wrap justify-end gap-2.5 border-t border-slate-100 pt-4 dark:border-slate-800">
+        <button id="editQCancelBtn" type="button" class="min-h-[44px] rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">Vazgeç</button>
+        <button id="editQSaveBtn" type="button" class="min-h-[44px] rounded-xl bg-emerald-600 px-5 py-2 text-sm font-extrabold text-white shadow hover:bg-emerald-700 transition">💾 Kaydet</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Full-Screen Question Image Zoom Modal -->
   <div id="imageZoomModal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-950/85 p-4 backdrop-blur-sm">
     <div class="relative flex max-h-[92vh] w-[min(92vw,960px)] flex-col items-center">
@@ -238,7 +309,7 @@ html { font-size: 16px; }
         <div>
           <div class="flex items-center gap-2">
             <span class="text-base font-extrabold tracking-tight text-slate-900 dark:text-white">YKS 2027 EA</span>
-            <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">v32</span>
+            <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">v33</span>
           </div>
           <p class="text-xs text-slate-500 dark:text-slate-400">Reklamsız • Çevrimdışı Hazır • Şık Bazlı Analiz</p>
         </div>
@@ -824,6 +895,12 @@ html { font-size: 16px; }
             </div>
           </div>
 
+          <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+            <button id="qEditBtn" type="button" class="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 transition dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200 dark:hover:border-indigo-500">✏️ Düzenle</button>
+            <button id="qAddImageBtn" type="button" class="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100 transition dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300">📷 Görsel/Harita Ekle</button>
+            <button id="qDeleteBtn" type="button" class="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 transition dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 sm:ml-auto">🗑️ Sil</button>
+          </div>
+
           <div id="qImageWrap" class="mt-4 hidden">
             <button id="qImageZoomBtn" type="button" class="group relative mx-auto block w-full max-w-2xl overflow-hidden rounded-xl border border-slate-200 bg-white p-2 shadow-sm transition hover:border-indigo-400 dark:border-slate-700">
               <img id="qImageEl" src="" alt="Soru görseli" class="mx-auto max-h-80 w-full object-contain rounded-lg" />
@@ -831,7 +908,15 @@ html { font-size: 16px; }
             </button>
           </div>
 
-          <p id="qText" class="mt-5 text-base sm:text-lg font-semibold leading-relaxed text-slate-900 dark:text-white"></p>
+          <div id="qMissingVisualBanner" class="mt-4 hidden flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-amber-950 dark:border-amber-700/70 dark:bg-amber-950/40 dark:text-amber-100">
+            <span class="text-sm font-bold">⚠️ Bu sorunun haritası/görseli eksik</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="qMissingAddImgBtn" type="button" class="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-amber-700 transition">📷 Harita/Görsel Ekle</button>
+              <button id="qMissingDeleteBtn" type="button" class="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-rose-300 bg-white px-3.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50 transition dark:border-rose-800 dark:bg-slate-900 dark:text-rose-300">🗑️ Soruyu Sil</button>
+            </div>
+          </div>
+
+          <p id="qText" class="mt-5 whitespace-pre-line text-base sm:text-lg font-semibold leading-relaxed text-slate-900 dark:text-white"></p>
 
           <!-- Options -->
           <div id="qOptionsList" class="mt-5 space-y-2.5"></div>
@@ -2340,18 +2425,63 @@ html { font-size: 16px; }
       if (typeof indexedDB === 'undefined') return Promise.resolve(null);
       if (mediaDbPromise) return mediaDbPromise;
       mediaDbPromise = new Promise((resolve) => {
+        let settled = false;
+        const done = (db) => {
+          if (settled) return;
+          settled = true;
+          if (!db) mediaDbPromise = null;
+          resolve(db || null);
+        };
+        const upgradeMissingStore = (currentVer) => {
+          try {
+            const upReq = indexedDB.open(MEDIA_DB_NAME, Math.max(1, Number(currentVer || 1) + 1));
+            upReq.onupgradeneeded = (e) => {
+              const upDb = e.target.result;
+              if (upDb && !upDb.objectStoreNames.contains(MEDIA_STORE_NAME)) {
+                upDb.createObjectStore(MEDIA_STORE_NAME);
+              }
+            };
+            upReq.onsuccess = (e) => {
+              const upDb = e.target.result;
+              if (!upDb || !upDb.objectStoreNames.contains(MEDIA_STORE_NAME)) {
+                if (upDb) { try { upDb.close(); } catch (err) {} }
+                done(null);
+                return;
+              }
+              done(upDb);
+            };
+            upReq.onerror = () => done(null);
+            upReq.onblocked = () => done(null);
+          } catch (err) {
+            done(null);
+          }
+        };
         try {
-          const req = indexedDB.open(MEDIA_DB_NAME, 1);
+          const req = indexedDB.open(MEDIA_DB_NAME);
           req.onupgradeneeded = (e) => {
             const db = e.target.result;
-            if (!db.objectStoreNames.contains(MEDIA_STORE_NAME)) {
+            if (db && !db.objectStoreNames.contains(MEDIA_STORE_NAME)) {
               db.createObjectStore(MEDIA_STORE_NAME);
             }
           };
-          req.onsuccess = (e) => resolve(e.target.result);
-          req.onerror = () => resolve(null);
+          req.onsuccess = (e) => {
+            const db = e.target.result;
+            if (!db) {
+              done(null);
+              return;
+            }
+            if (!db.objectStoreNames.contains(MEDIA_STORE_NAME)) {
+              const ver = db.version || 1;
+              try { db.close(); } catch (err) {}
+              upgradeMissingStore(ver);
+              return;
+            }
+            done(db);
+          };
+          req.onerror = () => done(null);
+          req.onblocked = () => done(null);
         } catch (err) {
-          resolve(null);
+          done(null);
         }
       });
       return mediaDbPromise;
@@ -3384,6 +3514,298 @@ html { font-size: 16px; }
       `).join('');
     }
 
+    // --- 0-TOKEN PREMISE FORMATTER & MISSING VISUAL DETECTOR (v33) ---
+    const HISTORICAL_AFTER_ROMAN_RE = /^(?:dünya|dunya|mehmet|mehmed|murat|murad|selim|mahmut|mahmud|abdülhamit|abdulhamit|abdülhamid|abdulhamid|bayezid|bayezit|ahmet|ahmed|mustafa|osman|süleyman|suleyman|ibrahim|inönü|inonu|meşrutiyet|mesrutiyet|tbmm|balkan|viyana|göktürk|gokturk|köktürk|kokturk|haçlı|hacli|dönem|donem|beylikler|mesud|mesut|kılıç|kilic|kılıçaslan|keyhüsrev|keykavus|keykubad|keykubat|savaş\w*|savas\w*|iznik|konsil|mısır|misir|yüzyıl\w*|yuzyil\w*|yy\b|asır\w*|kısım|bölüm|cilt|grup|madde|fıkra|ve\b|ile\b|veya\b|ya\b)/i;
+    const HISTORICAL_AFTER_NUM_RE = /^(?:dünya|dunya|mehmet|mehmed|murat|murad|selim|mahmut|mahmud|abdülhamit|abdulhamit|abdülhamid|abdulhamid|bayezid|bayezit|ahmet|ahmed|mustafa|osman|süleyman|suleyman|ibrahim|inönü|inonu|meşrutiyet|mesrutiyet|tbmm|balkan|viyana|göktürk|gokturk|köktürk|kokturk|haçlı|hacli|dönem|donem|beylikler|savaş\w*|savas\w*|yüzyıl\w*|yuzyil\w*|yy\b|asır\w*|kısım|bölüm|cilt|grup|madde|fıkra|sınıf|sinif|kat|sıra|sira|kişi|kisi|tekil|çoğul|cogul|şahıs|sahis|derece|ve\b|ile\b|veya\b|ya\b)/i;
+
+    function formatQuestionStemForDisplay(text) {
+      let s = String(text ?? '').replace(/\r\n/g, '\n').trim();
+      if (!s) return '';
+
+      function applyPremiseBreaks(input, regex, skipRe, mustStart, mustSecond) {
+        const matches = [];
+        regex.lastIndex = 0;
+        let m;
+        while ((m = regex.exec(input)) !== null) {
+          const lead = m[1] || '';
+          const marker = m[2];
+          const nextWord = (m[3] || '').replace(/^["'“”‘’()[\]]+/, '');
+          const nextLow = nextWord.toLocaleLowerCase('tr-TR');
+          if (skipRe.test(nextWord) || skipRe.test(nextLow)) continue;
+          const markerStart = m.index + lead.length;
+          matches.push({ index: markerStart, marker, lead });
+        }
+        const firstIdx = matches.findIndex(x => x.marker === mustStart);
+        const secondIdx = matches.findIndex((x, idx) => idx > firstIdx && x.marker === mustSecond);
+        if (firstIdx < 0 || secondIdx < 0) return { text: input, changed: false };
+
+        let out = '';
+        let cursor = 0;
+        let changed = false;
+        for (let i = firstIdx; i < matches.length; i++) {
+          const item = matches[i];
+          const before = input.slice(cursor, item.index);
+          const alreadyNewline = item.index === 0 || /\n[ \t]*$/.test(input.slice(0, item.index));
+          if (!alreadyNewline) {
+            out += before.replace(/[ \t]+$/, '') + '\n';
+            changed = true;
+          } else {
+            out += before;
+          }
+          cursor = item.index;
+        }
+        out += input.slice(cursor);
+        return { text: out, changed };
+      }
+
+      const romanRes = applyPremiseBreaks(
+        s,
+        /(^|[\s:;–—-])(I|II|III|IV|V)\.\s+(\S+)/g,
+        HISTORICAL_AFTER_ROMAN_RE,
+        'I',
+        'II'
+      );
+      s = romanRes.text;
+
+      const numRes = applyPremiseBreaks(
+        s,
+        /(^|[\s:;–—-])([1-5])\.\s+(\S+)/g,
+        HISTORICAL_AFTER_NUM_RE,
+        '1',
+        '2'
+      );
+      s = numRes.text;
+
+      if (romanRes.changed || numRes.changed) {
+        s = s.replace(/([.!?…]["'”’)]?)[ \t]+((?:Yukarıdaki\S*|Yukarıda\S*|Buna göre|Bu bilgilere göre|Verilenlerden|İfadelerinden|Yargılarından|Öncüllerinden)(?=[\s.,;:!?]|$))/g, '$1\n$2');
+      }
+
+      return s
+        .replace(/[ \t]+\n/g, '\n')
+        .replace(/\n[ \t]+/g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+    }
+    window.formatQuestionStemForDisplay = formatQuestionStemForDisplay;
+
+    function isQuestionMissingVisual(q, hasImage) {
+      if (!q || !q.soru) return false;
+      if (hasImage === true) return false;
+      if (q.visualSpec && typeof q.visualSpec === 'object') return false;
+      if (q.gorsel_spec && typeof q.gorsel_spec === 'object') return false;
+      if (q.has_gorsel === true && hasImage === false) return true;
+      const norm = normalizeTrUpper(q.soru);
+      return /\b(HARITA\w*|GRAFIK\w*|GRAFIG\w*|SEKIL\w*|SEKLI\w*|TABLO\w*|PIRAMIT\w*|PIRAMID\w*)\b|YUKARIDAKI\s+GORSEL|ASAGIDAKI\s+GORSEL/.test(norm);
+    }
+    window.isQuestionMissingVisual = isQuestionMissingVisual;
+
+    let editModalState = {
+      qid: '',
+      pendingImageDataUrl: null,
+      removeImage: false
+    };
+
+    function openQuestionImagePicker(onCropped) {
+      if (typeof onCropped !== 'function') return;
+      if (window.YksErrorVault && typeof window.YksErrorVault.openCropperForCallback === 'function') {
+        window.YksErrorVault.openCropperForCallback(onCropped);
+        return;
+      }
+      const inp = document.createElement('input');
+      inp.type = 'file';
+      inp.accept = 'image/*';
+      inp.style.display = 'none';
+      inp.addEventListener('change', () => {
+        const file = inp.files && inp.files[0];
+        if (inp.parentNode) inp.parentNode.removeChild(inp);
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === 'string' && reader.result) {
+            onCropped({ dataUrl: reader.result });
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+      document.body.appendChild(inp);
+      inp.click();
+    }
+
+    function refreshQuizEditImagePreview(dataUrl) {
+      const wrap = document.getElementById('editQImgPreviewWrap');
+      const img = document.getElementById('editQImgPreview');
+      const rmBtn = document.getElementById('editQRemoveImgBtn');
+      if (!wrap || !img || !rmBtn) return;
+      if (dataUrl) {
+        img.src = dataUrl;
+        wrap.classList.remove('hidden');
+        rmBtn.classList.remove('hidden');
+      } else {
+        img.src = '';
+        wrap.classList.add('hidden');
+        rmBtn.classList.add('hidden');
+      }
+    }
+
+    function openQuizEditModal() {
+      const q = quiz.items[quiz.index];
+      if (!q) return;
+      editModalState = { qid: String(q.id || ''), pendingImageDataUrl: null, removeImage: false };
+
+      document.getElementById('editQKonu').value = q.konu || '';
+      document.getElementById('editQSoru').value = q.soru || '';
+      for (let i = 0; i < 5; i++) {
+        const el = document.getElementById(`editQOpt${i}`);
+        if (el) el.value = (Array.isArray(q.siklar) && q.siklar[i]) ? q.siklar[i] : '';
+      }
+      document.getElementById('editQCorrect').value = String(Number.isInteger(q.dogru_cevap) ? q.dogru_cevap : 0);
+      const explArr = Array.isArray(q.sik_aciklamalari) ? q.sik_aciklamalari : [];
+      document.getElementById('editQExpl').value = explArr[q.dogru_cevap] || '';
+
+      refreshQuizEditImagePreview('');
+      getQuestionImage(q.id).then((existingUrl) => {
+        if (editModalState.qid !== String(q.id || '')) return;
+        if (!editModalState.pendingImageDataUrl && !editModalState.removeImage && existingUrl) {
+          refreshQuizEditImagePreview(existingUrl);
+        }
+      });
+
+      const modal = document.getElementById('quizEditModal');
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+    }
+
+    function closeQuizEditModal() {
+      const modal = document.getElementById('quizEditModal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      editModalState = { qid: '', pendingImageDataUrl: null, removeImage: false };
+    }
+
+    async function saveQuizEditModal() {
+      const q = quiz.items[quiz.index];
+      if (!q || String(q.id || '') !== editModalState.qid) {
+        closeQuizEditModal();
+        return;
+      }
+      const konu = document.getElementById('editQKonu').value.trim() || 'Genel';
+      const soru = document.getElementById('editQSoru').value.trim();
+      const siklar = [0, 1, 2, 3, 4].map(i => (document.getElementById(`editQOpt${i}`)?.value || '').trim());
+      const dogru_cevap = Number(document.getElementById('editQCorrect').value);
+      const explText = document.getElementById('editQExpl').value.trim();
+
+      if (!soru || siklar.some(s => !s)) {
+        showToast('Soru metnini ve 5 şıkkın tamamını doldurmalısın.', 'error');
+        return;
+      }
+
+      const prevExpl = Array.isArray(q.sik_aciklamalari) ? q.sik_aciklamalari.slice() : [];
+      const sik_aciklamalari = siklar.map((_, idx) => {
+        if (idx === dogru_cevap) return explText || prevExpl[idx] || 'Doğru cevap.';
+        return prevExpl[idx] || 'Bu seçenek sorunun aradığı bilgiyi karşılamıyor.';
+      });
+
+      let hasGorsel = Boolean(q.has_gorsel);
+      if (editModalState.pendingImageDataUrl) {
+        await saveQuestionImage(q.id, editModalState.pendingImageDataUrl);
+        hasGorsel = true;
+      } else if (editModalState.removeImage) {
+        await deleteQuestionImage(q.id);
+        hasGorsel = false;
+      }
+
+      const updatedFields = {
+        konu,
+        soru,
+        siklar,
+        dogru_cevap,
+        sik_aciklamalari,
+        has_gorsel: hasGorsel,
+        updatedAt: Date.now()
+      };
+
+      const masterIdx = questions.findIndex(x => String(x.id) === String(q.id));
+      if (masterIdx >= 0) {
+        questions[masterIdx] = Object.assign({}, questions[masterIdx], updatedFields);
+      }
+      quiz.items[quiz.index] = Object.assign({}, q, updatedFields);
+
+      saveJSON(STORAGE_KEYS.questions, questions);
+      closeQuizEditModal();
+      renderQuizQuestion();
+      renderHome();
+      renderSettings();
+      showToast('Soru güncellendi ve kaydedildi ✓', 'success');
+    }
+
+    function attachImageToCurrentQuizQuestion() {
+      const q = quiz.items[quiz.index];
+      if (!q) return;
+      const targetId = String(q.id || '');
+      openQuestionImagePicker(async (result) => {
+        const dataUrl = result && result.dataUrl ? result.dataUrl : (typeof result === 'string' ? result : '');
+        if (!dataUrl) return;
+        await saveQuestionImage(targetId, dataUrl);
+        const nowTs = Date.now();
+        const masterIdx = questions.findIndex(x => String(x.id) === targetId);
+        if (masterIdx >= 0) {
+          questions[masterIdx] = Object.assign({}, questions[masterIdx], { has_gorsel: true, updatedAt: nowTs });
+        }
+        const qIdx = quiz.items.findIndex(x => String(x.id) === targetId);
+        if (qIdx >= 0) {
+          quiz.items[qIdx] = Object.assign({}, quiz.items[qIdx], { has_gorsel: true, updatedAt: nowTs });
+        }
+        saveJSON(STORAGE_KEYS.questions, questions);
+        if (currentView === 'quiz' && quiz.active) renderQuizQuestion();
+        renderHome();
+        showToast('Harita/görsel soruya eklendi ✓', 'success');
+      });
+    }
+
+    function deleteCurrentQuizQuestion() {
+      const q = quiz.items[quiz.index];
+      if (!q) return;
+      const targetId = String(q.id || '');
+      const delIndex = quiz.index;
+      openConfirm(
+        'Soruyu Sil',
+        'Bu soru havuzdan ve kayıtlı görsellerinden kalıcı olarak silinecek. Emin misin?',
+        async () => {
+          questions = questions.filter(x => String(x.id) !== targetId);
+          saveJSON(STORAGE_KEYS.questions, questions);
+          await deleteQuestionImage(targetId);
+
+          if (mistakes[targetId]) { delete mistakes[targetId]; saveJSON(STORAGE_KEYS.mistakes, mistakes); }
+          if (starred[targetId]) { delete starred[targetId]; saveJSON(STORAGE_KEYS.starred, starred); }
+          if (userNotes[targetId]) { delete userNotes[targetId]; saveJSON(STORAGE_KEYS.notes, userNotes); }
+
+          quiz.items.splice(delIndex, 1);
+          const nextAnswers = {};
+          Object.keys(quiz.answers).forEach((k) => {
+            const idx = Number(k);
+            if (idx < delIndex) nextAnswers[idx] = quiz.answers[k];
+            else if (idx > delIndex) nextAnswers[idx - 1] = quiz.answers[k];
+          });
+          quiz.answers = nextAnswers;
+
+          syncMistakesBadges(Object.keys(mistakes).filter(id => questions.some(x => x.id === id)).length);
+          renderHome();
+          renderSettings();
+          showToast('Soru silindi.', 'info');
+
+          if (quiz.items.length === 0) {
+            setActiveView('home', true);
+            return;
+          }
+          if (quiz.index >= quiz.items.length) quiz.index = quiz.items.length - 1;
+          renderQuizQuestion();
+        }
+      );
+    }
+
     // --- QUIZ ENGINE ---
     function startQuiz({ mode, title, items, durationMin = 0, delayedFeedback = false }) {
       if (!Array.isArray(items) || items.length === 0) {
@@ -3508,24 +3930,38 @@ html { font-size: 16px; }
 
       const imgWrap = document.getElementById('qImageWrap');
       const imgEl = document.getElementById('qImageEl');
+      const missingBanner = document.getElementById('qMissingVisualBanner');
       if (imgWrap && imgEl) {
-        imgWrap.dataset.activeQid = String(q.id || '');
-        if (q.has_gorsel) {
-          imgEl.src = '';
-          imgWrap.classList.add('hidden');
-          getQuestionImage(q.id).then((dataUrl) => {
-            if (imgWrap.dataset.activeQid !== String(q.id || '')) return;
-            if (dataUrl) {
-              imgEl.src = dataUrl;
-              imgWrap.classList.remove('hidden');
-            }
-          });
-        } else {
-          imgEl.src = '';
-          imgWrap.classList.add('hidden');
+        const activeQid = String(q.id || '');
+        imgWrap.dataset.activeQid = activeQid;
+        imgEl.src = '';
+        imgWrap.classList.add('hidden');
+        if (missingBanner) {
+          const initialMissing = isQuestionMissingVisual(q, false);
+          missingBanner.classList.toggle('hidden', !initialMissing);
+          missingBanner.classList.toggle('flex', initialMissing);
         }
+        getQuestionImage(q.id).then((dataUrl) => {
+          if (imgWrap.dataset.activeQid !== activeQid) return;
+          if (dataUrl) {
+            imgEl.src = dataUrl;
+            imgWrap.classList.remove('hidden');
+            if (missingBanner) {
+              missingBanner.classList.add('hidden');
+              missingBanner.classList.remove('flex');
+            }
+          } else {
+            imgEl.src = '';
+            imgWrap.classList.add('hidden');
+            if (missingBanner) {
+              const missing = isQuestionMissingVisual(q, false);
+              missingBanner.classList.toggle('hidden', !missing);
+              missingBanner.classList.toggle('flex', missing);
+            }
+          }
+        });
       }
-      document.getElementById('qText').textContent = q.soru;
+      document.getElementById('qText').textContent = formatQuestionStemForDisplay(q.soru);
       document.getElementById('qSourceNote').textContent = q.kaynak_not ? `Kaynak: ${q.kaynak_not}` : 'MEB & TDK uyumlu özgün soru';
       const starBtn = document.getElementById('qStarBtn');
       const isStarred = !!starred[q.id];
@@ -3838,7 +4274,7 @@ html { font-size: 16px; }
                   <span class="font-bold text-indigo-700 dark:text-indigo-300">Soru ${idx + 1} • ${escapeHtml(q.ders)} — ${escapeHtml(q.konu)}</span>
                   ${statusBadge}
                 </div>
-                <p class="mt-2 font-semibold text-slate-900 dark:text-white">${escapeHtml(q.soru)}</p>
+                <p class="mt-2 whitespace-pre-line font-semibold text-slate-900 dark:text-white">${escapeHtml(formatQuestionStemForDisplay(q.soru))}</p>
                 ${ans !== undefined && ans !== q.dogru_cevap ? `<p class="mt-2 text-rose-700 dark:text-rose-300"><strong>Senin cevabın (${LETTERS[ans]}):</strong> ${escapeHtml(q.siklar[ans])} — ${escapeHtml(expl[ans] || '')}</p>` : ''}
                 <p class="mt-1.5 text-emerald-700 dark:text-emerald-300"><strong>Doğru cevap (${LETTERS[q.dogru_cevap]}):</strong> ${escapeHtml(q.siklar[q.dogru_cevap])} — ${escapeHtml(expl[q.dogru_cevap] || '')}</p>
                 ${q.konu_ozeti ? `<p class="mt-1.5 text-sky-700 dark:text-sky-300"><strong>Not:</strong> ${escapeHtml(q.konu_ozeti)}</p>` : ''}
@@ -3936,7 +4372,7 @@ html { font-size: 16px; }
                 ${meta ? `<button type="button" data-remove-mistake="${escapeHtml(q.id)}" class="text-xs font-semibold text-slate-400 hover:text-rose-600">Kaldır</button>` : ''}
               </div>
             </div>
-            <p class="mt-3 text-sm font-bold text-slate-900 dark:text-white">${escapeHtml(q.soru)}</p>
+            <p class="mt-3 whitespace-pre-line text-sm font-bold text-slate-900 dark:text-white">${escapeHtml(formatQuestionStemForDisplay(q.soru))}</p>
             <div class="mt-3 grid grid-cols-1 gap-2.5 ${hasValidWrong ? 'sm:grid-cols-2' : ''}">
               ${wrongBox}
               <div class="rounded-xl bg-emerald-50 p-3 text-xs dark:bg-emerald-950/40">
@@ -6733,12 +7169,13 @@ Kurallar: "siklar" dizisinde kesinlikle 5 şık, "dogru_cevap" alanında 0-4 ara
 - SIKI GÖRSEL KURALI ("visual_type" + "visual_bbox"):
   * "visual_type" yalnızca "harita", "grafik", "tablo", "sema" veya null olabilir.
   * Düz metin, paragraf, öncüllü (I, II, III) veya sadece yazılı sorularda KESİNLİKLE "visual_type": null, "visual_page": null, "visual_bbox": null döndür — soru metnini ASLA görsel sanıp kutulama!
-  * Görsel içeren sorularda "visual_bbox": [ymin, xmin, ymax, xmax] (0–1000 normalize) **yalnızca** harita, grafik, tablo veya şeklin kendi sınırlarını sıkıca sarmalıdır; soru numarasını, soru metnini ("Aşağıdaki haritada..."), soru kökünü ("Buna göre...") ve **A) B) C) D) E) şıklarını ASLA içine almamalıdır**.`
+  * Görsel içeren (harita, grafik, tablo, piramit veya şekil) HER soruda "visual_type", "visual_page" ve "visual_bbox" alanlarını ZORUNLU doldur. "visual_bbox": [ymin, xmin, ymax, xmax] (0–1000 normalize) **yalnızca** harita, grafik, tablo veya şeklin kendi sınırlarını sıkıca sarmalıdır; soru numarasını, soru metnini ("Aşağıdaki haritada..."), soru kökünü ("Buna göre...") ve **A) B) C) D) E) şıklarını ASLA içine almamalıdır**.`
         : `1. Her soruyu yalnızca şu 5 dersten birine ata: "AYT Edebiyat", "AYT Tarih-1", "AYT Coğrafya-1", "TYT Dil Bilgisi", "TYT Sosyal". (Eğer sayısal/fen sorusuysa veya harita, grafik, tablo, şekil, görsel gerektirdiği için metinden tek başına çözülemiyorsa o soruyu ATLA ve "skipped_visual_count" sayacını 1 artır.)`;
       return `Sen YKS & MSÜ Eşit Ağırlık çıkmış soru ayrıştırıcısısın. Aşağıdaki "${examLabel}" PDF ${(opts.isScanned || opts.isRasterized) ? 'sayfa görsellerinden' : 'metninden (ve ekli sayfa görsellerinden)'} çoktan seçmeli (A-E) soruları çıkar.${ansNote}
 KURALLAR:
 ${visualRule}${paraNote}
 2. Her soru için MEB 2027 alt konusunu ("konu"), zorluk ("kolay" | "orta" | "zor") ve kısa açıklama ("aciklama") yaz.
+   - ÖNCÜLLÜ SORU KURALI: I., II., III., IV., V. veya 1., 2., 3., 4. gibi öncüllü sorularda TÜM öncülleri eksiksiz al ve her öncülü \n ile ayrı satıra yaz.
 3. Şıklarda "A)", "B)" gibi harf öneklerini temizle; tam olarak 5 şık ver.
 4. Yalnızca geçerli JSON nesnesi döndür:
 {
@@ -7782,6 +8219,36 @@ ${extractedText}`;
         });
       });
 
+      // Quiz edit / attach image / delete controls (v33)
+      document.getElementById('qEditBtn').addEventListener('click', openQuizEditModal);
+      document.getElementById('qAddImageBtn').addEventListener('click', attachImageToCurrentQuizQuestion);
+      document.getElementById('qDeleteBtn').addEventListener('click', deleteCurrentQuizQuestion);
+      document.getElementById('qMissingAddImgBtn').addEventListener('click', attachImageToCurrentQuizQuestion);
+      document.getElementById('qMissingDeleteBtn').addEventListener('click', deleteCurrentQuizQuestion);
+      document.getElementById('editQCloseTopBtn').addEventListener('click', closeQuizEditModal);
+      document.getElementById('editQCancelBtn').addEventListener('click', closeQuizEditModal);
+      document.getElementById('editQSaveBtn').addEventListener('click', saveQuizEditModal);
+      document.getElementById('quizEditModal').addEventListener('click', (e) => {
+        if (e.target.id === 'quizEditModal') closeQuizEditModal();
+      });
+      document.getElementById('editQAddImgBtn').addEventListener('click', () => {
+        openQuestionImagePicker((res) => {
+          const dataUrl = res && res.dataUrl ? res.dataUrl : (typeof res === 'string' ? res : '');
+          if (!dataUrl) return;
+          editModalState.pendingImageDataUrl = dataUrl;
+          editModalState.removeImage = false;
+          refreshQuizEditImagePreview(dataUrl);
+        });
+      });
+      document.getElementById('editQRemoveImgBtn').addEventListener('click', () => {
+        editModalState.pendingImageDataUrl = null;
+        editModalState.removeImage = true;
+        refreshQuizEditImagePreview('');
+      });
+      window.addEventListener('yks-cloud-sync-complete', () => {
+        if (currentView === 'quiz' && quiz.active) renderQuizQuestion();
+      });
+
       // Full-screen question image zoom modal
       document.getElementById('qImageZoomBtn').addEventListener('click', () => {
         const src = document.getElementById('qImageEl')?.src;
@@ -7845,6 +8312,11 @@ ${extractedText}`;
         const zoomOpen = !document.getElementById('imageZoomModal').classList.contains('hidden');
         if (zoomOpen) {
           if (e.key === 'Escape') closeImageZoom();
+          return;
+        }
+        const editModalOpen = !document.getElementById('quizEditModal').classList.contains('hidden');
+        if (editModalOpen) {
+          if (e.key === 'Escape') closeQuizEditModal();
           return;
         }
         const aiModalOpen = !document.getElementById('aiGenModal').classList.contains('hidden');

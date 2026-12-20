@@ -251,7 +251,7 @@
     }
     return {
       schemaVersion: 1,
-      appVersion: 'v32',
+      appVersion: 'v33',
       updatedAt: Date.now(),
       keys,
       rawFlags
@@ -419,15 +419,36 @@
       }
       const existing = map.get(k);
       if (isPlainObject(existing) && isPlainObject(item)) {
+        const existingHasImg = Boolean(existing.has_gorsel);
+        const incomingHasImg = Boolean(item.has_gorsel);
         const tExisting = getItemTimestamp(existing);
         const tIncoming = getItemTimestamp(item);
+        let merged;
         if (tIncoming > tExisting) {
-          map.set(k, mergeObjectsPreserveNonEmpty(item, existing));
+          merged = mergeObjectsPreserveNonEmpty(item, existing);
         } else if (tExisting > tIncoming) {
-          map.set(k, mergeObjectsPreserveNonEmpty(existing, item));
+          merged = mergeObjectsPreserveNonEmpty(existing, item);
         } else {
-          map.set(k, isRemote ? mergeObjectsPreserveNonEmpty(existing, item) : mergeObjectsPreserveNonEmpty(item, existing));
+          merged = isRemote ? mergeObjectsPreserveNonEmpty(existing, item) : mergeObjectsPreserveNonEmpty(item, existing);
         }
+        if (incomingHasImg && !existingHasImg) {
+          if (item.id !== undefined && item.id !== null && String(item.id) !== '') {
+            merged.id = item.id;
+          }
+          merged.has_gorsel = true;
+          if (item.gorsel_key) merged.gorsel_key = item.gorsel_key;
+          if (item.imageKey) merged.imageKey = item.imageKey;
+        } else if (existingHasImg && !incomingHasImg) {
+          if (existing.id !== undefined && existing.id !== null && String(existing.id) !== '') {
+            merged.id = existing.id;
+          }
+          merged.has_gorsel = true;
+          if (existing.gorsel_key) merged.gorsel_key = existing.gorsel_key;
+          if (existing.imageKey) merged.imageKey = existing.imageKey;
+        } else if (existingHasImg && incomingHasImg) {
+          merged.has_gorsel = true;
+        }
+        map.set(k, merged);
       }
     }
 
@@ -952,7 +973,7 @@
 
     return {
       schemaVersion: 1,
-      appVersion: 'v32',
+      appVersion: 'v33',
       updatedAt: Date.now(),
       keys: mergedKeys,
       rawFlags: mergedRawFlags,
@@ -968,100 +989,234 @@
   // 4. LAYER 2 — OPTIONAL CHUNKED INDEXEDDB MEDIA SYNC
   // =========================================================================
 
-  function openIdbReadonly(dbName, storeName) {
-    const g = getGlobalScope();
-    if (!g || !g.indexedDB || typeof g.indexedDB.open !== 'function') {
-      return Promise.resolve(null);
-    }
-    return new Promise((resolve) => {
-      try {
-        const req = g.indexedDB.open(dbName);
-        req.onsuccess = (ev) => {
-          const db = ev.target && ev.target.result;
-          if (!db || !db.objectStoreNames.contains(storeName)) {
-            if (db) {
-              try { db.close(); } catch (e) {}
-            }
-            resolve(null);
-            return;
-          }
-          resolve(db);
-        };
-        req.onerror = () => resolve(null);
-        req.onblocked = () => resolve(null);
-      } catch (e) {
-        resolve(null);
-      }
-    });
+  function isBlobLike(v) {
+    if (!v || typeof v !== 'object') return false;
+    if (typeof Blob !== 'undefined' && v instanceof Blob) return true;
+    return typeof v.arrayBuffer === 'function' && typeof v.size === 'number';
   }
 
-  function openIdbWritable(dbName, storeName) {
+  function bytesToBase64(bytes) {
+    if (typeof Buffer !== 'undefined' && typeof Buffer.from === 'function') {
+      return Buffer.from(bytes).toString('base64');
+    }
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    if (typeof btoa === 'function') return btoa(bin);
+    return '';
+  }
+
+  function base64ToBytes(b64) {
+    if (typeof Buffer !== 'undefined' && typeof Buffer.from === 'function') {
+      const buf = Buffer.from(b64, 'base64');
+      return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+    }
+    if (typeof atob === 'function') {
+      const bin = atob(b64);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+    return new Uint8Array(0);
+  }
+
+  function blobToDataUrl(blob) {
+    if (!blob) return Promise.resolve('');
+    const g = getGlobalScope();
+    if (g && typeof g.FileReader === 'function' && (typeof Blob === 'undefined' || blob instanceof Blob)) {
+      return new Promise((resolve) => {
+        try {
+          const reader = new g.FileReader();
+          reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+          reader.onerror = () => resolve('');
+          reader.readAsDataURL(blob);
+        } catch (e) {
+          resolve('');
+        }
+      });
+    }
+    if (typeof blob.arrayBuffer === 'function') {
+      return blob.arrayBuffer().then((buf) => {
+        const mime = (blob.type && String(blob.type).trim()) || 'image/jpeg';
+        const b64 = bytesToBase64(new Uint8Array(buf));
+        return b64 ? `data:${mime};base64,${b64}` : '';
+      }).catch(() => '');
+    }
+    return Promise.resolve('');
+  }
+
+  function dataUrlToBlob(dataUrl) {
+    if (typeof dataUrl !== 'string' || typeof Blob === 'undefined') return null;
+    const match = dataUrl.match(/^data:([^;,]+)?(;base64)?,(.*)$/s);
+    if (!match) return null;
+    const mime = match[1] || 'image/jpeg';
+    const isB64 = Boolean(match[2]);
+    const payload = match[3] || '';
+    try {
+      if (isB64) {
+        const bytes = base64ToBytes(payload);
+        return new Blob([bytes], { type: mime });
+      }
+      return new Blob([decodeURIComponent(payload)], { type: mime });
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function openIdbStore(dbName, storeName, mode) {
     const g = getGlobalScope();
     if (!g || !g.indexedDB || typeof g.indexedDB.open !== 'function') {
       return Promise.resolve(null);
     }
     return new Promise((resolve) => {
+      let settled = false;
+      const done = (db) => {
+        if (settled) return;
+        settled = true;
+        resolve(db || null);
+      };
+
+      const ensureStoreUpgrade = (currentVersion) => {
+        const nextVersion = Math.max(1, Number(currentVersion || 1) + 1);
+        try {
+          const upReq = g.indexedDB.open(dbName, nextVersion);
+          upReq.onupgradeneeded = (ev) => {
+            const upDb = ev.target && ev.target.result;
+            if (upDb && !upDb.objectStoreNames.contains(storeName)) {
+              upDb.createObjectStore(storeName);
+            }
+          };
+          upReq.onsuccess = (ev) => {
+            const upDb = ev.target && ev.target.result;
+            if (!upDb || !upDb.objectStoreNames.contains(storeName)) {
+              if (upDb) { try { upDb.close(); } catch (e) {} }
+              done(null);
+              return;
+            }
+            done(upDb);
+          };
+          upReq.onerror = () => done(null);
+          upReq.onblocked = () => done(null);
+        } catch (e) {
+          done(null);
+        }
+      };
+
       try {
-        const req = g.indexedDB.open(dbName, 1);
+        const req = g.indexedDB.open(dbName);
         req.onupgradeneeded = (ev) => {
           const db = ev.target && ev.target.result;
           if (db && !db.objectStoreNames.contains(storeName)) {
             db.createObjectStore(storeName);
           }
         };
-        req.onsuccess = (ev) => resolve(ev.target && ev.target.result ? ev.target.result : null);
-        req.onerror = () => resolve(null);
-        req.onblocked = () => resolve(null);
+        req.onsuccess = (ev) => {
+          const db = ev.target && ev.target.result;
+          if (!db) {
+            done(null);
+            return;
+          }
+          if (!db.objectStoreNames.contains(storeName)) {
+            const ver = db.version || 1;
+            try { db.close(); } catch (e) {}
+            ensureStoreUpgrade(ver);
+            return;
+          }
+          done(db);
+        };
+        req.onerror = () => done(null);
+        req.onblocked = () => done(null);
       } catch (e) {
-        resolve(null);
+        done(null);
       }
     });
   }
 
   function readAllIdbImages(dbName, storeName) {
-    return openIdbReadonly(dbName, storeName).then((db) => {
+    return openIdbStore(dbName, storeName, 'readonly').then((db) => {
       if (!db) return [];
       return new Promise((resolve) => {
-        const items = [];
+        const rawRows = [];
         try {
           const tx = db.transaction(storeName, 'readonly');
-          const req = tx.objectStore(storeName).openCursor();
+          const store = tx.objectStore(storeName);
+          const keyPath = (typeof store.keyPath === 'string' && store.keyPath) ? store.keyPath : null;
+          const req = store.openCursor();
           req.onsuccess = (ev) => {
             const cursor = ev.target && ev.target.result;
             if (!cursor) return;
-            if (cursor.key !== undefined && typeof cursor.value === 'string' && cursor.value.length > 0) {
-              items.push({ key: String(cursor.key), dataUrl: cursor.value });
+            const key = cursor.key !== undefined ? String(cursor.key) : '';
+            const val = cursor.value;
+            if (typeof val === 'string' && val.length > 0) {
+              if (key) rawRows.push({ key, kind: 'string', raw: val, keyPath });
+            } else if (isBlobLike(val)) {
+              if (key) rawRows.push({ key, kind: 'blob', raw: val, keyPath });
+            } else if (isPlainObject(val)) {
+              const objKey = key || (keyPath && val[keyPath] !== undefined ? String(val[keyPath]) : (val.id !== undefined ? String(val.id) : (val.key !== undefined ? String(val.key) : '')));
+              const strField = typeof val.dataUrl === 'string' && val.dataUrl.length > 0
+                ? val.dataUrl
+                : (typeof val.value === 'string' && val.value.length > 0 ? val.value : '');
+              const blobField = isBlobLike(val.blob) ? val.blob : (isBlobLike(val.data) ? val.data : null);
+              if (objKey && strField) {
+                rawRows.push({ key: objKey, kind: 'object_string', raw: strField, keyPath });
+              } else if (objKey && blobField) {
+                rawRows.push({ key: objKey, kind: 'object_blob', raw: blobField, keyPath });
+              }
             }
             cursor.continue();
           };
-          tx.oncomplete = () => {
+          const finish = async () => {
             try { db.close(); } catch (e) {}
+            const items = [];
+            for (let i = 0; i < rawRows.length; i++) {
+              const r = rawRows[i];
+              if (r.kind === 'string') {
+                items.push({ key: r.key, dataUrl: r.raw, valueFormat: 'string', keyPath: r.keyPath });
+              } else if (r.kind === 'object_string') {
+                items.push({ key: r.key, dataUrl: r.raw, valueFormat: 'object', keyPath: r.keyPath });
+              } else {
+                const converted = await blobToDataUrl(r.raw);
+                if (converted) {
+                  items.push({
+                    key: r.key,
+                    dataUrl: converted,
+                    valueFormat: r.kind === 'object_blob' ? 'object' : 'blob',
+                    keyPath: r.keyPath
+                  });
+                }
+              }
+            }
             resolve(items);
           };
-          tx.onerror = () => {
-            try { db.close(); } catch (e) {}
-            resolve(items);
-          };
-          tx.onabort = () => {
-            try { db.close(); } catch (e) {}
-            resolve(items);
-          };
+          tx.oncomplete = finish;
+          tx.onerror = finish;
+          tx.onabort = finish;
         } catch (e) {
           try { db.close(); } catch (err) {}
-          resolve(items);
+          resolve([]);
         }
       });
     });
   }
 
-  function putIdbImage(dbName, storeName, key, dataUrl) {
-    if (!key || typeof dataUrl !== 'string') return Promise.resolve(false);
-    return openIdbWritable(dbName, storeName).then((db) => {
+  function putIdbImage(dbName, storeName, key, dataUrl, opts) {
+    if (!key || typeof dataUrl !== 'string' || !dataUrl) return Promise.resolve(false);
+    const options = opts || {};
+    return openIdbStore(dbName, storeName, 'readwrite').then((db) => {
       if (!db) return false;
       return new Promise((resolve) => {
         try {
           const tx = db.transaction(storeName, 'readwrite');
-          tx.objectStore(storeName).put(dataUrl, String(key));
+          const store = tx.objectStore(storeName);
+          const kp = (typeof store.keyPath === 'string' && store.keyPath) ? store.keyPath : null;
+          const safeKey = String(key);
+          if (kp) {
+            const payloadVal = options.asBlob ? (dataUrlToBlob(dataUrl) || dataUrl) : dataUrl;
+            const obj = { [kp]: safeKey, dataUrl: payloadVal };
+            store.put(obj);
+          } else {
+            const payloadVal = options.asBlob ? (dataUrlToBlob(dataUrl) || dataUrl) : dataUrl;
+            store.put(payloadVal, safeKey);
+          }
           tx.oncomplete = () => {
             try { db.close(); } catch (e) {}
             resolve(true);
@@ -1163,6 +1318,11 @@
       });
     }
     return entries;
+  }
+
+  async function countAllLocalMediaEntries() {
+    const entries = await readAllLocalMediaEntries();
+    return entries.length;
   }
 
   function packMediaEntriesIntoChunks(entries, startIndex, maxGistBudgetBytes) {
@@ -1268,7 +1428,8 @@
       files: packed.files,
       uploaded: packed.uploadedCount,
       downloaded,
-      skippedForLimit: packed.skippedForLimit
+      skippedForLimit: packed.skippedForLimit,
+      totalMediaCount: localKeySet.size
     };
   }
 
@@ -1397,8 +1558,10 @@
 
     let mediaUploaded = 0;
     let skippedForLimit = 0;
+    let totalMediaCount = 0;
     if (includeMedia) {
       const localMedia = await readAllLocalMediaEntries();
+      totalMediaCount = localMedia.length;
       const budget = Math.max(0, MAX_TOTAL_GIST_BYTES - coreBytes);
       const packed = packMediaEntriesIntoChunks(localMedia, 1, budget);
       mediaUploaded = packed.uploadedCount;
@@ -1407,12 +1570,15 @@
       if (chunkCount > 0) {
         await uploadMediaChunksSequentially(created.id, pat, packed.files, 3, 2 + chunkCount);
       }
+    } else {
+      totalMediaCount = await countAllLocalMediaEntries();
     }
 
     return {
       gist: created,
       mediaUploaded,
-      skippedForLimit
+      skippedForLimit,
+      totalMediaCount
     };
   }
 
@@ -1468,13 +1634,16 @@
     const pat = String(readRaw(PAT_KEY) || '').trim();
     const gistId = String(readRaw(GIST_ID_KEY) || '').trim();
     const autoSync = readRaw(AUTO_SYNC_KEY) === '1';
-    const includeMedia = readRaw(INCLUDE_MEDIA_KEY) === '1';
+    const includeMedia = readRaw(INCLUDE_MEDIA_KEY) !== '0';
     const meta = readJson(SYNC_META_KEY, {}) || {};
     const localQ = readJson('yks_ea_questions_v1', null);
     const localQuestionCount = Array.isArray(localQ) ? localQ.length : 0;
     const lastQuestionCount = meta.lastQuestionCount !== undefined && meta.lastQuestionCount !== null
       ? Number(meta.lastQuestionCount || 0)
       : localQuestionCount;
+    const lastMediaCount = meta.lastMediaCount !== undefined && meta.lastMediaCount !== null
+      ? Number(meta.lastMediaCount || 0)
+      : 0;
     return {
       configured: Boolean(pat),
       hasGistId: Boolean(gistId),
@@ -1485,6 +1654,7 @@
       lastSyncAt: Number(meta.lastSyncAt || 0),
       lastMergedKeys: Number(meta.lastMergedKeys || 0),
       lastQuestionCount,
+      lastMediaCount,
       lastMediaUploaded: Number(meta.lastMediaUploaded || 0),
       lastMediaDownloaded: Number(meta.lastMediaDownloaded || 0),
       lastError: String(meta.lastError || '')
@@ -1524,7 +1694,7 @@
     try {
       const includeMedia = opts.includeMedia !== undefined
         ? Boolean(opts.includeMedia)
-        : readRaw(INCLUDE_MEDIA_KEY) === '1';
+        : readRaw(INCLUDE_MEDIA_KEY) !== '0';
 
       let gistId = String(readRaw(GIST_ID_KEY) || '').trim();
       let remoteGist = null;
@@ -1553,18 +1723,20 @@
         const now = Date.now();
         const keyCount = Object.keys(localPayload.keys).length;
         const totalQuestions = getQuestionCountFromPayload(localPayload);
+        const totalMediaCount = Number(created.totalMediaCount || 0);
         const meta = {
           lastSyncAt: now,
           lastMergedKeys: keyCount,
           lastQuestionCount: totalQuestions,
+          lastMediaCount: totalMediaCount,
           lastMediaUploaded: created.mediaUploaded,
           lastMediaDownloaded: 0,
           lastError: ''
         };
         writeJson(SYNC_META_KEY, meta);
         const msg = created.mediaUploaded > 0
-          ? `✅ Eşitlendi — Toplam ${totalQuestions} soru (Gizli Gist oluşturuldu, ${keyCount} anahtar ve ${created.mediaUploaded} görsel yüklendi).`
-          : `✅ Eşitlendi — Toplam ${totalQuestions} soru (Gizli Gist oluşturuldu, ${keyCount} anahtar yüklendi).`;
+          ? `✅ Eşitlendi — Toplam ${totalQuestions} soru · ${totalMediaCount} harita/görsel (Gizli Gist oluşturuldu, ${created.mediaUploaded} görsel yüklendi).`
+          : `✅ Eşitlendi — Toplam ${totalQuestions} soru · ${totalMediaCount} harita/görsel (Gizli Gist oluşturuldu).`;
         lastTransientNotice = msg;
         lastTransientTone = 'success';
         if (!silent) notify(msg, 'success');
@@ -1574,6 +1746,7 @@
           gistId: created.gist.id,
           mergedKeyCount: keyCount,
           totalQuestions,
+          totalMediaCount,
           addedFromRemote: 0,
           updatedFromRemote: 0,
           mediaUploaded: created.mediaUploaded,
@@ -1615,6 +1788,7 @@
       let mediaUploaded = 0;
       let mediaDownloaded = 0;
       let skippedForLimit = 0;
+      let totalMediaCount = 0;
 
       if (includeMedia) {
         const mediaResult = await syncMediaLayer(files, pat, coreBytes);
@@ -1622,6 +1796,9 @@
         mediaUploaded = mediaResult.uploaded;
         mediaDownloaded = mediaResult.downloaded;
         skippedForLimit = mediaResult.skippedForLimit;
+        totalMediaCount = Number(mediaResult.totalMediaCount || 0);
+      } else {
+        totalMediaCount = await countAllLocalMediaEntries();
       }
 
       const totalMediaChunks = Object.keys(mediaFilesToPush).length;
@@ -1644,6 +1821,7 @@
         lastSyncAt: now,
         lastMergedKeys: merged.stats.mergedKeyCount,
         lastQuestionCount: totalQuestions,
+        lastMediaCount: totalMediaCount,
         lastMediaUploaded: mediaUploaded,
         lastMediaDownloaded: mediaDownloaded,
         lastError: ''
@@ -1653,7 +1831,7 @@
       const mediaPart = (mediaUploaded > 0 || mediaDownloaded > 0)
         ? ` (📷 +${mediaUploaded}↑ / ${mediaDownloaded}↓)`
         : '';
-      const msg = `✅ Eşitlendi — Toplam ${totalQuestions} soru (${merged.stats.mergedKeyCount} anahtar birleştirildi${mediaPart}).`;
+      const msg = `✅ Eşitlendi — Toplam ${totalQuestions} soru · ${totalMediaCount} harita/görsel${mediaPart}.`;
       lastTransientNotice = msg;
       lastTransientTone = 'success';
       if (!silent) notify(msg, 'success');
@@ -1664,6 +1842,7 @@
         gistId,
         mergedKeyCount: merged.stats.mergedKeyCount,
         totalQuestions,
+        totalMediaCount,
         addedFromRemote: merged.stats.addedFromRemote,
         updatedFromRemote: merged.stats.updatedFromRemote,
         mediaUploaded,
@@ -1742,8 +1921,8 @@
     }
 
     const lastSyncSummary = status.lastSyncAt > 0
-      ? `✅ Eşitlendi — Toplam ${status.lastQuestionCount} soru • Son eşitleme: ${formatDateTimeTr(status.lastSyncAt)} (${status.lastMergedKeys} anahtar)`
-      : `Henüz bulut eşitlemesi yapılmadı. (Yerel havuz: ${status.lastQuestionCount} soru)`;
+      ? `✅ Eşitlendi — Toplam ${status.lastQuestionCount} soru · ${status.lastMediaCount} harita/görsel • Son eşitleme: ${formatDateTimeTr(status.lastSyncAt)} (${status.lastMergedKeys} anahtar)`
+      : `Henüz bulut eşitlemesi yapılmadı. (Yerel havuz: ${status.lastQuestionCount} soru · ${status.lastMediaCount} harita/görsel)`;
 
     const lastMediaSummary = (status.lastMediaUploaded > 0 || status.lastMediaDownloaded > 0)
       ? ` • Görsel: +${status.lastMediaUploaded} yüklendi / ${status.lastMediaDownloaded} indirildi`
@@ -1756,7 +1935,7 @@
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
               <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">☁️ Bulut Senkronizasyonu (PC ↔ iPhone)</h2>
-              <span class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-extrabold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">v32 · Secret Gist</span>
+              <span class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-extrabold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">v33 · Secret Gist</span>
             </div>
             <p class="mt-1 text-[15px] leading-relaxed text-slate-600 dark:text-slate-300 break-words">
               Tüm soru, karne, müfredat ve ilerleme verilerin kendi <strong>Gizli (public: false) GitHub Gist</strong> alanın üzerinden güvenle ve akıllıca birleştirilerek eşitlenir.
@@ -1794,7 +1973,7 @@
             <input id="v27AutoSyncToggle" type="checkbox" ${status.autoSync ? 'checked' : ''} class="h-5 w-5 shrink-0 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
           </label>
           <label class="flex min-h-[56px] cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-slate-700 dark:bg-slate-800/50">
-            <span class="min-w-0 text-[15px] font-bold text-slate-800 dark:text-slate-100 break-words">📷 Hata Defteri Fotoğraflarını da Eşitle (Wi-Fi önerilir)</span>
+            <span class="min-w-0 text-[15px] font-bold text-slate-800 dark:text-slate-100 break-words">📷 Soru Haritaları ve Hata Defteri Fotoğraflarını da Eşitle (Wi-Fi önerilir)</span>
             <input id="v27IncludeMediaToggle" type="checkbox" ${status.includeMedia ? 'checked' : ''} class="h-5 w-5 shrink-0 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
           </label>
         </div>
@@ -1916,6 +2095,10 @@
     isBlacklistedKey,
     collectLocalPayload,
     smartMergePayloads,
+    mergeQuestionsArray,
+    readAllLocalMediaEntries,
+    packMediaEntriesIntoChunks,
+    syncMediaLayer,
     syncNow,
     getStatus,
     disconnect,

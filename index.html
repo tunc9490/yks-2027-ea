@@ -238,7 +238,7 @@ html { font-size: 16px; }
         <div>
           <div class="flex items-center gap-2">
             <span class="text-base font-extrabold tracking-tight text-slate-900 dark:text-white">YKS 2027 EA</span>
-            <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">v31</span>
+            <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">v32</span>
           </div>
           <p class="text-xs text-slate-500 dark:text-slate-400">Reklamsız • Çevrimdışı Hazır • Şık Bazlı Analiz</p>
         </div>
@@ -2829,6 +2829,41 @@ html { font-size: 16px; }
     let pomoState = { running: false, mode: 25, isBreak: false, remSec: 25 * 60, timerId: null };
     if (!stats.byTopic) stats.byTopic = {};
 
+    function reloadYksAppStateFromStorage() {
+      const rawQ = loadJSON(STORAGE_KEYS.questions, null);
+      let seedCleared = '';
+      try { seedCleared = localStorage.getItem(STORAGE_KEYS.seedCleared) || ''; } catch (e) {}
+      const seedVer = Number(loadJSON(STORAGE_KEYS.seedVersion, 1));
+      questions = resolveInitialQuestions(rawQ, seedCleared, seedVer, DEFAULT_QUESTIONS);
+      stats = loadJSON(STORAGE_KEYS.stats, { totalAnswered: 0, totalCorrect: 0, totalWrong: 0, bySubject: {} });
+      if (!stats.byTopic) stats.byTopic = {};
+      mistakes = loadJSON(STORAGE_KEYS.mistakes, {});
+      knownCards = loadJSON(STORAGE_KEYS.knownCards, {});
+      streak = loadJSON(STORAGE_KEYS.streak, { count: 0, lastDate: '' });
+      starred = loadJSON(STORAGE_KEYS.starred, {});
+      userNotes = loadJSON(STORAGE_KEYS.notes, {});
+      daily = loadJSON(STORAGE_KEYS.daily, { date: '', count: 0, goal: 20 });
+      matchBest = loadJSON(STORAGE_KEYS.matchBest, null);
+      schedule = loadJSON(STORAGE_KEYS.schedule, null) || JSON.parse(JSON.stringify(DEFAULT_SCHEDULE));
+      examHistory = loadJSON(STORAGE_KEYS.history, []);
+      customCards = loadJSON(STORAGE_KEYS.customCards, []);
+      dailyLog = loadJSON(STORAGE_KEYS.dailyLog, {});
+      pomoData = loadJSON(STORAGE_KEYS.pomo, { date: '', count: 0, total: 0 });
+      blitzBest = Number(loadJSON(STORAGE_KEYS.blitzBest, 0));
+      eaSim = loadJSON(STORAGE_KEYS.eaSim, { obp: 85, tytTr: 30, tytSos: 15, tytMat: 22, tytFen: 6, aytMat: 22, aytEdb: 18, aytTar: 7, aytCog: 5, target: 435 });
+      mockExams = loadJSON(STORAGE_KEYS.mockExams, []);
+
+      try { if (typeof renderPastExamsSection === 'function') renderPastExamsSection(); } catch (e) {}
+      try { if (typeof renderHome === 'function') renderHome(); } catch (e) {}
+      try { if (typeof renderSettings === 'function') renderSettings(); } catch (e) {}
+      try { if (typeof renderPoolBreakdown === 'function') renderPoolBreakdown(); } catch (e) {}
+      try { if (typeof renderMistakes === 'function' && currentView === 'errors') renderMistakes(); } catch (e) {}
+      try { if (typeof renderAnalytics === 'function' && currentView === 'analytics') renderAnalytics(); } catch (e) {}
+      try { if (typeof renderStudySubjects === 'function' && currentView === 'study') renderStudySubjects(); } catch (e) {}
+      return questions.length;
+    }
+    window.reloadYksAppStateFromStorage = reloadYksAppStateFromStorage;
+
     let mistakesTab = 'all';
     let matchGame = { timerId: null, remSec: 60, pairs: [], selectedLeft: null, selectedRight: null, matchedIds: new Set(), finished: false };
 
@@ -3615,6 +3650,41 @@ html { font-size: 16px; }
       if (!stats.bySubject[q.ders]) stats.bySubject[q.ders] = { answered: 0, correct: 0, wrong: 0 };
       stats.bySubject[q.ders].answered++;
       if (!stats.byTopic) stats.byTopic = {};
+
+    function reloadYksAppStateFromStorage() {
+      const rawQ = loadJSON(STORAGE_KEYS.questions, null);
+      let seedCleared = '';
+      try { seedCleared = localStorage.getItem(STORAGE_KEYS.seedCleared) || ''; } catch (e) {}
+      const seedVer = Number(loadJSON(STORAGE_KEYS.seedVersion, 1));
+      questions = resolveInitialQuestions(rawQ, seedCleared, seedVer, DEFAULT_QUESTIONS);
+      stats = loadJSON(STORAGE_KEYS.stats, { totalAnswered: 0, totalCorrect: 0, totalWrong: 0, bySubject: {} });
+      if (!stats.byTopic) stats.byTopic = {};
+      mistakes = loadJSON(STORAGE_KEYS.mistakes, {});
+      knownCards = loadJSON(STORAGE_KEYS.knownCards, {});
+      streak = loadJSON(STORAGE_KEYS.streak, { count: 0, lastDate: '' });
+      starred = loadJSON(STORAGE_KEYS.starred, {});
+      userNotes = loadJSON(STORAGE_KEYS.notes, {});
+      daily = loadJSON(STORAGE_KEYS.daily, { date: '', count: 0, goal: 20 });
+      matchBest = loadJSON(STORAGE_KEYS.matchBest, null);
+      schedule = loadJSON(STORAGE_KEYS.schedule, null) || JSON.parse(JSON.stringify(DEFAULT_SCHEDULE));
+      examHistory = loadJSON(STORAGE_KEYS.history, []);
+      customCards = loadJSON(STORAGE_KEYS.customCards, []);
+      dailyLog = loadJSON(STORAGE_KEYS.dailyLog, {});
+      pomoData = loadJSON(STORAGE_KEYS.pomo, { date: '', count: 0, total: 0 });
+      blitzBest = Number(loadJSON(STORAGE_KEYS.blitzBest, 0));
+      eaSim = loadJSON(STORAGE_KEYS.eaSim, { obp: 85, tytTr: 30, tytSos: 15, tytMat: 22, tytFen: 6, aytMat: 22, aytEdb: 18, aytTar: 7, aytCog: 5, target: 435 });
+      mockExams = loadJSON(STORAGE_KEYS.mockExams, []);
+
+      try { if (typeof renderPastExamsSection === 'function') renderPastExamsSection(); } catch (e) {}
+      try { if (typeof renderHome === 'function') renderHome(); } catch (e) {}
+      try { if (typeof renderSettings === 'function') renderSettings(); } catch (e) {}
+      try { if (typeof renderPoolBreakdown === 'function') renderPoolBreakdown(); } catch (e) {}
+      try { if (typeof renderMistakes === 'function' && currentView === 'errors') renderMistakes(); } catch (e) {}
+      try { if (typeof renderAnalytics === 'function' && currentView === 'analytics') renderAnalytics(); } catch (e) {}
+      try { if (typeof renderStudySubjects === 'function' && currentView === 'study') renderStudySubjects(); } catch (e) {}
+      return questions.length;
+    }
+    window.reloadYksAppStateFromStorage = reloadYksAppStateFromStorage;
       if (!stats.byTopic[q.konu]) stats.byTopic[q.konu] = { answered: 0, correct: 0, wrong: 0 };
       stats.byTopic[q.konu].answered++;
 

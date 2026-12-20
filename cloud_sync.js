@@ -30,7 +30,6 @@
   ];
 
   const ID_ARRAY_KEYS = new Set([
-    'yks_ea_questions_v1',
     'yks_ea_mock_exams_v1',
     'yks_ea_history_v1',
     'yks_ea_custom_cards_v1',
@@ -252,7 +251,7 @@
     }
     return {
       schemaVersion: 1,
-      appVersion: 'v27',
+      appVersion: 'v32',
       updatedAt: Date.now(),
       keys,
       rawFlags
@@ -378,6 +377,63 @@
       result = result.slice(0, opts.maxItems);
     }
     return result;
+  }
+
+  function normalizeQuestionField(val) {
+    return String(val == null ? '' : val)
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLocaleLowerCase('tr-TR');
+  }
+
+  function getQuestionDedupeKey(item) {
+    if (isPlainObject(item)) {
+      const stem = normalizeQuestionField(item.soru || item.question || item.text || '').slice(0, 80);
+      if (stem) {
+        const ders = normalizeQuestionField(item.ders || item.subject || '');
+        return `q:${ders}::${stem}`;
+      }
+      if (item.id !== undefined && item.id !== null && String(item.id) !== '') {
+        return `id:${String(item.id)}`;
+      }
+    }
+    try {
+      return `qsig:${JSON.stringify(item)}`;
+    } catch (e) {
+      return `qsig:${String(item)}`;
+    }
+  }
+
+  function mergeQuestionsArray(localArr, remoteArr) {
+    const a = Array.isArray(localArr) ? localArr : [];
+    const b = Array.isArray(remoteArr) ? remoteArr : [];
+    const map = new Map();
+    const order = [];
+
+    function upsert(item, isRemote) {
+      const k = getQuestionDedupeKey(item);
+      if (!map.has(k)) {
+        map.set(k, deepClone(item));
+        order.push(k);
+        return;
+      }
+      const existing = map.get(k);
+      if (isPlainObject(existing) && isPlainObject(item)) {
+        const tExisting = getItemTimestamp(existing);
+        const tIncoming = getItemTimestamp(item);
+        if (tIncoming > tExisting) {
+          map.set(k, mergeObjectsPreserveNonEmpty(item, existing));
+        } else if (tExisting > tIncoming) {
+          map.set(k, mergeObjectsPreserveNonEmpty(existing, item));
+        } else {
+          map.set(k, isRemote ? mergeObjectsPreserveNonEmpty(existing, item) : mergeObjectsPreserveNonEmpty(item, existing));
+        }
+      }
+    }
+
+    a.forEach((item) => upsert(item, false));
+    b.forEach((item) => upsert(item, true));
+    return order.map((k) => map.get(k));
   }
 
   function mergeCurriculumMap(localVal, remoteVal) {
@@ -789,6 +845,9 @@
   }
 
   function mergeValueByKey(key, localVal, remoteVal, localTs, remoteTs) {
+    if (key === 'yks_ea_questions_v1') {
+      return mergeQuestionsArray(localVal, remoteVal);
+    }
     if (ID_ARRAY_KEYS.has(key)) {
       return mergeIdArray(localVal, remoteVal, { fallbackPrefix: key });
     }
@@ -893,7 +952,7 @@
 
     return {
       schemaVersion: 1,
-      appVersion: 'v27',
+      appVersion: 'v32',
       updatedAt: Date.now(),
       keys: mergedKeys,
       rawFlags: mergedRawFlags,
@@ -1357,9 +1416,23 @@
     };
   }
 
+  function getQuestionCountFromPayload(payload) {
+    const env = normalizePayloadEnvelope(payload);
+    const arr = env.keys && env.keys.yks_ea_questions_v1;
+    if (Array.isArray(arr)) return arr.length;
+    const localArr = readJson('yks_ea_questions_v1', null);
+    return Array.isArray(localArr) ? localArr.length : 0;
+  }
+
   function refreshAllModuleUis(detail) {
     const g = getGlobalScope();
     if (!g) return;
+
+    try {
+      if (typeof g.reloadYksAppStateFromStorage === 'function') {
+        g.reloadYksAppStateFromStorage();
+      }
+    } catch (e) {}
 
     const moduleNames = [
       'YksKarne',
@@ -1376,7 +1449,7 @@
       } catch (e) {}
     });
 
-    ['renderHome', 'renderSettings', 'renderPoolBreakdown'].forEach((fnName) => {
+    ['renderHome', 'renderSettings', 'renderPastExamsSection', 'renderPoolBreakdown'].forEach((fnName) => {
       try {
         if (typeof g[fnName] === 'function') g[fnName]();
       } catch (e) {}
@@ -1397,6 +1470,11 @@
     const autoSync = readRaw(AUTO_SYNC_KEY) === '1';
     const includeMedia = readRaw(INCLUDE_MEDIA_KEY) === '1';
     const meta = readJson(SYNC_META_KEY, {}) || {};
+    const localQ = readJson('yks_ea_questions_v1', null);
+    const localQuestionCount = Array.isArray(localQ) ? localQ.length : 0;
+    const lastQuestionCount = meta.lastQuestionCount !== undefined && meta.lastQuestionCount !== null
+      ? Number(meta.lastQuestionCount || 0)
+      : localQuestionCount;
     return {
       configured: Boolean(pat),
       hasGistId: Boolean(gistId),
@@ -1406,6 +1484,7 @@
       syncing: isSyncing,
       lastSyncAt: Number(meta.lastSyncAt || 0),
       lastMergedKeys: Number(meta.lastMergedKeys || 0),
+      lastQuestionCount,
       lastMediaUploaded: Number(meta.lastMediaUploaded || 0),
       lastMediaDownloaded: Number(meta.lastMediaDownloaded || 0),
       lastError: String(meta.lastError || '')
@@ -1473,17 +1552,19 @@
         const created = await createSecretGist(pat, localPayload, includeMedia);
         const now = Date.now();
         const keyCount = Object.keys(localPayload.keys).length;
+        const totalQuestions = getQuestionCountFromPayload(localPayload);
         const meta = {
           lastSyncAt: now,
           lastMergedKeys: keyCount,
+          lastQuestionCount: totalQuestions,
           lastMediaUploaded: created.mediaUploaded,
           lastMediaDownloaded: 0,
           lastError: ''
         };
         writeJson(SYNC_META_KEY, meta);
         const msg = created.mediaUploaded > 0
-          ? `Gizli Gist oluşturuldu: ${keyCount} anahtar ve ${created.mediaUploaded} görsel yüklendi.`
-          : `Gizli Gist oluşturuldu ve ${keyCount} anahtar yüklendi.`;
+          ? `✅ Eşitlendi — Toplam ${totalQuestions} soru (Gizli Gist oluşturuldu, ${keyCount} anahtar ve ${created.mediaUploaded} görsel yüklendi).`
+          : `✅ Eşitlendi — Toplam ${totalQuestions} soru (Gizli Gist oluşturuldu, ${keyCount} anahtar yüklendi).`;
         lastTransientNotice = msg;
         lastTransientTone = 'success';
         if (!silent) notify(msg, 'success');
@@ -1492,6 +1573,7 @@
           action: 'created',
           gistId: created.gist.id,
           mergedKeyCount: keyCount,
+          totalQuestions,
           addedFromRemote: 0,
           updatedFromRemote: 0,
           mediaUploaded: created.mediaUploaded,
@@ -1557,9 +1639,11 @@
       }
 
       const now = Date.now();
+      const totalQuestions = getQuestionCountFromPayload(merged);
       const meta = {
         lastSyncAt: now,
         lastMergedKeys: merged.stats.mergedKeyCount,
+        lastQuestionCount: totalQuestions,
         lastMediaUploaded: mediaUploaded,
         lastMediaDownloaded: mediaDownloaded,
         lastError: ''
@@ -1569,7 +1653,7 @@
       const mediaPart = (mediaUploaded > 0 || mediaDownloaded > 0)
         ? ` (📷 +${mediaUploaded}↑ / ${mediaDownloaded}↓)`
         : '';
-      const msg = `Eşitleme tamamlandı: ${merged.stats.mergedKeyCount} anahtar birleştirildi${mediaPart}.`;
+      const msg = `✅ Eşitlendi — Toplam ${totalQuestions} soru (${merged.stats.mergedKeyCount} anahtar birleştirildi${mediaPart}).`;
       lastTransientNotice = msg;
       lastTransientTone = 'success';
       if (!silent) notify(msg, 'success');
@@ -1579,6 +1663,7 @@
         action: 'merged',
         gistId,
         mergedKeyCount: merged.stats.mergedKeyCount,
+        totalQuestions,
         addedFromRemote: merged.stats.addedFromRemote,
         updatedFromRemote: merged.stats.updatedFromRemote,
         mediaUploaded,
@@ -1657,8 +1742,8 @@
     }
 
     const lastSyncSummary = status.lastSyncAt > 0
-      ? `Son eşitleme: ${formatDateTimeTr(status.lastSyncAt)} — ${status.lastMergedKeys} anahtar birleştirildi`
-      : 'Henüz bulut eşitlemesi yapılmadı.';
+      ? `✅ Eşitlendi — Toplam ${status.lastQuestionCount} soru • Son eşitleme: ${formatDateTimeTr(status.lastSyncAt)} (${status.lastMergedKeys} anahtar)`
+      : `Henüz bulut eşitlemesi yapılmadı. (Yerel havuz: ${status.lastQuestionCount} soru)`;
 
     const lastMediaSummary = (status.lastMediaUploaded > 0 || status.lastMediaDownloaded > 0)
       ? ` • Görsel: +${status.lastMediaUploaded} yüklendi / ${status.lastMediaDownloaded} indirildi`
@@ -1671,7 +1756,7 @@
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
               <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">☁️ Bulut Senkronizasyonu (PC ↔ iPhone)</h2>
-              <span class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-extrabold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">v27 · Secret Gist</span>
+              <span class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-extrabold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">v32 · Secret Gist</span>
             </div>
             <p class="mt-1 text-[15px] leading-relaxed text-slate-600 dark:text-slate-300 break-words">
               Tüm soru, karne, müfredat ve ilerleme verilerin kendi <strong>Gizli (public: false) GitHub Gist</strong> alanın üzerinden güvenle ve akıllıca birleştirilerek eşitlenir.

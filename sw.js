@@ -1,4 +1,4 @@
-const CACHE_NAME = 'yks-ea-2027-v37';
+const CACHE_NAME = 'yks-ea-2027-v38';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -16,6 +16,7 @@ const CORE_ASSETS = [
   './cloud_sync.js',
   './source_filter.js',
   './edebiyat_camp.js',
+  './edebiyat_camp_pro.js',
   './manifest.json',
   './icon.svg',
   './icon-192.png',
